@@ -1,0 +1,457 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { Html, RoundedBox } from "@react-three/drei";
+import * as THREE from "three";
+import {
+  type InspectableParcel,
+  isGeneratedParcel,
+} from "@/types/lost-and-found";
+
+interface ParcelItemProps {
+  parcel: InspectableParcel;
+  isSelected: boolean;
+  isFeatured?: boolean;
+  onSelect: (parcel: InspectableParcel) => void;
+}
+
+/**
+ * Interactive stylized mysterious parcel placed on the office shelves or
+ * featured reception arrival cushion.
+ * Supports hover tooltip + lift, click selection, and gentle float animation.
+ */
+export function ParcelItem({
+  parcel,
+  isSelected,
+  isFeatured = false,
+  onSelect,
+}: ParcelItemProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "auto";
+      }
+    };
+  }, []);
+
+  useFrame(({ clock }, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+
+    const t = clock.getElapsedTime();
+    const idleFloat = isFeatured ? Math.sin(t * 2.0) * 0.014 : 0;
+    const targetY = isSelected
+      ? parcel.position[1] + 0.14 + Math.sin(t * 2.4) * 0.028
+      : hovered
+        ? parcel.position[1] + 0.055
+        : parcel.position[1] + idleFloat;
+
+    const targetZ = isSelected
+      ? parcel.position[2] + (isFeatured ? 0.08 : 0.22)
+      : hovered
+        ? parcel.position[2] + (isFeatured ? 0.03 : 0.06)
+        : parcel.position[2];
+
+    const targetScale = isSelected ? 1.1 : hovered ? 1.055 : 1;
+
+    group.position.x = THREE.MathUtils.lerp(
+      group.position.x,
+      parcel.position[0],
+      Math.min(1, delta * 9),
+    );
+    group.position.y = THREE.MathUtils.lerp(
+      group.position.y,
+      targetY,
+      Math.min(1, delta * 9),
+    );
+    group.position.z = THREE.MathUtils.lerp(
+      group.position.z,
+      targetZ,
+      Math.min(1, delta * 9),
+    );
+
+    const nextScale = THREE.MathUtils.lerp(
+      group.scale.x,
+      targetScale,
+      Math.min(1, delta * 10),
+    );
+    group.scale.setScalar(nextScale);
+
+    const targetRotY = isSelected
+      ? parcel.rotation[1] + Math.sin(t * 1.4) * 0.22
+      : hovered
+        ? parcel.rotation[1] + 0.12
+        : parcel.rotation[1];
+    group.rotation.y = THREE.MathUtils.lerp(
+      group.rotation.y,
+      targetRotY,
+      Math.min(1, delta * 7),
+    );
+
+    if (haloRef.current) {
+      haloRef.current.rotation.z = t * 0.8;
+    }
+  });
+
+  function handlePointerOver(e: ThreeEvent<PointerEvent>) {
+    e.stopPropagation();
+    setHovered(true);
+    document.body.style.cursor = "pointer";
+  }
+
+  function handlePointerOut(e: ThreeEvent<PointerEvent>) {
+    e.stopPropagation();
+    setHovered(false);
+    document.body.style.cursor = "auto";
+  }
+
+  function handleClick(e: ThreeEvent<MouseEvent>) {
+    e.stopPropagation();
+    onSelect(parcel);
+  }
+
+  const emissiveGlow = isSelected
+    ? 0.24
+    : hovered
+      ? 0.14
+      : isFeatured
+        ? 0.08
+        : 0;
+  const generated = isGeneratedParcel(parcel);
+
+  return (
+    <group
+      ref={groupRef}
+      position={parcel.position}
+      rotation={parcel.rotation}
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+      onClick={handleClick}
+    >
+      {/* Subtle Selection / Featured Glow Ring */}
+      {(isSelected || hovered || isFeatured) && (
+        <mesh
+          ref={haloRef}
+          position={[0, -0.11, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <ringGeometry args={[0.18, 0.235, 28]} />
+          <meshBasicMaterial
+            color={isSelected || isFeatured ? "#E7A948" : "#FBE7C2"}
+            transparent
+            opacity={isSelected ? 0.78 : hovered ? 0.52 : 0.36}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+
+      {parcel.variant === "ribbon-box" && (
+        <group>
+          <RoundedBox
+            args={[0.34, 0.28, 0.28]}
+            radius={0.03}
+            smoothness={4}
+            castShadow
+            receiveShadow
+          >
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.55}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </RoundedBox>
+          {/* Satin Ribbon Bands */}
+          <mesh castShadow>
+            <boxGeometry args={[0.352, 0.055, 0.292]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.35} />
+          </mesh>
+          <mesh castShadow>
+            <boxGeometry args={[0.055, 0.292, 0.292]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.35} />
+          </mesh>
+          {/* Top Ribbon Bow Loops */}
+          <mesh
+            position={[-0.04, 0.165, 0]}
+            rotation={[0, 0, 0.35]}
+            castShadow
+          >
+            <torusGeometry args={[0.042, 0.015, 8, 18]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.35} />
+          </mesh>
+          <mesh
+            position={[0.04, 0.165, 0]}
+            rotation={[0, 0, -0.35]}
+            castShadow
+          >
+            <torusGeometry args={[0.042, 0.015, 8, 18]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.35} />
+          </mesh>
+          {/* Front Wax Seal */}
+          <mesh position={[0, 0, 0.148]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.036, 0.036, 0.015, 16]} />
+            <meshStandardMaterial
+              color={parcel.sealColor}
+              roughness={0.32}
+              metalness={0.3}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {parcel.variant === "scroll-tube" && (
+        <group>
+          {/* Main Cylindrical Tube */}
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.105, 0.105, 0.44, 24]} />
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.52}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </mesh>
+          {/* Brass End Caps */}
+          <mesh position={[0, 0.21, 0]} castShadow>
+            <cylinderGeometry args={[0.116, 0.116, 0.05, 24]} />
+            <meshStandardMaterial
+              color={parcel.accentColor}
+              metalness={0.72}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh position={[0, -0.21, 0]} castShadow>
+            <cylinderGeometry args={[0.116, 0.116, 0.05, 24]} />
+            <meshStandardMaterial
+              color={parcel.accentColor}
+              metalness={0.72}
+              roughness={0.28}
+            />
+          </mesh>
+          {/* Linen Cord Ties */}
+          <mesh position={[0, 0.07, 0]}>
+            <cylinderGeometry args={[0.111, 0.111, 0.025, 20]} />
+            <meshStandardMaterial color="#FFF8F1" roughness={0.75} />
+          </mesh>
+          <mesh position={[0, -0.07, 0]}>
+            <cylinderGeometry args={[0.111, 0.111, 0.025, 20]} />
+            <meshStandardMaterial color="#FFF8F1" roughness={0.75} />
+          </mesh>
+          {/* Wax Crest */}
+          <mesh position={[0, 0, 0.108]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.032, 0.032, 0.014, 14]} />
+            <meshStandardMaterial color={parcel.sealColor} roughness={0.4} />
+          </mesh>
+        </group>
+      )}
+
+      {parcel.variant === "hatbox" && (
+        <group>
+          {/* Round Box Body */}
+          <mesh position={[0, -0.015, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.17, 0.17, 0.24, 28]} />
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.58}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </mesh>
+          {/* Overhanging Lid */}
+          <mesh position={[0, 0.095, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.185, 0.185, 0.065, 28]} />
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.52}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </mesh>
+          {/* Berry Ribbon Belly Band */}
+          <mesh position={[0, -0.02, 0]}>
+            <cylinderGeometry args={[0.175, 0.175, 0.055, 28]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.42} />
+          </mesh>
+          {/* Brass Top Medallion */}
+          <mesh position={[0, 0.132, 0]}>
+            <cylinderGeometry args={[0.045, 0.045, 0.012, 18]} />
+            <meshStandardMaterial
+              color="#E7A948"
+              metalness={0.72}
+              roughness={0.28}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {parcel.variant === "twine-satchel" && (
+        <group>
+          <RoundedBox
+            args={[0.38, 0.25, 0.26]}
+            radius={0.035}
+            smoothness={4}
+            castShadow
+            receiveShadow
+          >
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.72}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </RoundedBox>
+          {/* Twine Cross Straps */}
+          <mesh>
+            <boxGeometry args={[0.392, 0.024, 0.272]} />
+            <meshStandardMaterial color="#5C4033" roughness={0.85} />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[0.024, 0.262, 0.272]} />
+            <meshStandardMaterial color="#5C4033" roughness={0.85} />
+          </mesh>
+          {/* Cream Address Label */}
+          <mesh position={[0.07, 0.03, 0.133]}>
+            <boxGeometry args={[0.14, 0.09, 0.008]} />
+            <meshStandardMaterial color={parcel.accentColor} roughness={0.82} />
+          </mesh>
+          {/* Wax Seal */}
+          <mesh position={[-0.08, -0.02, 0.136]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.032, 0.032, 0.012, 16]} />
+            <meshStandardMaterial color={parcel.sealColor} roughness={0.35} />
+          </mesh>
+        </group>
+      )}
+
+      {parcel.variant === "keepsake-tin" && (
+        <group>
+          <RoundedBox
+            args={[0.32, 0.22, 0.24]}
+            radius={0.028}
+            smoothness={4}
+            position={[0, -0.02, 0]}
+            castShadow
+            receiveShadow
+          >
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.42}
+              metalness={0.18}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </RoundedBox>
+          {/* Domed Tin Lid */}
+          <RoundedBox
+            args={[0.338, 0.08, 0.258]}
+            radius={0.025}
+            smoothness={4}
+            position={[0, 0.1, 0]}
+            castShadow
+          >
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.38}
+              metalness={0.22}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </RoundedBox>
+          {/* Brass Trim Band & Keyhole Clasp */}
+          <mesh position={[0, 0.06, 0]}>
+            <boxGeometry args={[0.344, 0.022, 0.264]} />
+            <meshStandardMaterial
+              color={parcel.accentColor}
+              metalness={0.78}
+              roughness={0.26}
+            />
+          </mesh>
+          <mesh position={[0, 0.045, 0.134]}>
+            <boxGeometry args={[0.055, 0.075, 0.016]} />
+            <meshStandardMaterial
+              color={parcel.accentColor}
+              metalness={0.82}
+              roughness={0.24}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {parcel.variant === "striped-post" && (
+        <group>
+          <RoundedBox
+            args={[0.32, 0.25, 0.26]}
+            radius={0.03}
+            smoothness={4}
+            castShadow
+            receiveShadow
+          >
+            <meshStandardMaterial
+              color={parcel.primaryColor}
+              roughness={0.62}
+              emissive={parcel.primaryColor}
+              emissiveIntensity={emissiveGlow}
+            />
+          </RoundedBox>
+          {/* Berry Post Stripes */}
+          {[-0.08, 0.08].map((xOff) => (
+            <mesh key={xOff} position={[xOff, 0, 0]}>
+              <boxGeometry args={[0.042, 0.256, 0.266]} />
+              <meshStandardMaterial
+                color={parcel.accentColor}
+                roughness={0.5}
+              />
+            </mesh>
+          ))}
+          {/* Gold Cord Tie */}
+          <mesh>
+            <boxGeometry args={[0.33, 0.022, 0.27]} />
+            <meshStandardMaterial
+              color={parcel.sealColor}
+              metalness={0.55}
+              roughness={0.35}
+            />
+          </mesh>
+          {/* Hanging Paper Tag */}
+          <mesh position={[0.11, -0.04, 0.138]} rotation={[0, 0, -0.22]}>
+            <boxGeometry args={[0.075, 0.11, 0.008]} />
+            <meshStandardMaterial color="#FFF8F1" roughness={0.85} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Hover Tooltip (hidden once selected so it never overlaps inspection card) */}
+      {hovered && !isSelected && (
+        <Html
+          position={[0, 0.34, 0]}
+          center
+          distanceFactor={5.5}
+          zIndexRange={[30, 0]}
+          className="pointer-events-none select-none"
+        >
+          <div className="min-w-[176px] rounded-2xl border border-brown/20 bg-cream/95 px-3 py-2 text-center shadow-lg backdrop-blur-sm">
+            <p className="text-[10px] font-medium tracking-wider text-berry uppercase">
+              {generated
+                ? `${parcel.catalogCode} • Found for ${parcel.originalPath}`
+                : `${parcel.catalogCode} • ${parcel.cubbyLabel}`}
+            </p>
+            <p className="font-display text-xs font-semibold text-brown whitespace-nowrap">
+              {parcel.title}
+            </p>
+            <p className="mt-0.5 text-[10px] text-brown-muted">
+              {isSelected
+                ? "Click to put back"
+                : generated
+                  ? "Click to investigate missing page"
+                  : "Click to inspect"}
+            </p>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}

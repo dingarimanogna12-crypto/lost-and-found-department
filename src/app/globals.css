@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fff8f1;
+  --foreground: #5c4033;
+  --surface: #f6e9da;
+  --berry: #a34063;
+  --berry-hover: #8b3453;
+  --brown: #5c4033;
+  --brown-muted: #7d5e4f;
+  --gold: #f5c978;
+  --gold-deep: #d99b38;
+  --gold-soft: #fbe7c2;
+  --sage: #a9cdba;
+  --sage-soft: #e6f2eb;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-cream: #fff8f1;
+  --color-parchment: #f6e9da;
+  --color-berry: #a34063;
+  --color-berry-hover: #8b3453;
+  --color-brown: #5c4033;
+  --color-brown-muted: #7d5e4f;
+  --color-gold: #f5c978;
+  --color-gold-deep: #d99b38;
+  --color-gold-soft: #fbe7c2;
+  --color-sage: #a9cdba;
+  --color-sage-soft: #e6f2eb;
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-fredoka);
+}
+
+html,
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-fredoka), system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--berry);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
