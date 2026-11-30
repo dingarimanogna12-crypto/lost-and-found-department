@@ -82,7 +82,7 @@ export function RoomShell() {
 
   return (
     <group name="room-shell">
-      {/* Diorama Wooden Base Plinth */}
+      {/* Diorama Dark Walnut Base Plinth */}
       <RoundedBox
         args={[7.05, 0.24, 5.45]}
         radius={0.04}
@@ -90,10 +90,10 @@ export function RoomShell() {
         position={[0, -0.14, -0.05]}
         receiveShadow
       >
-        <meshStandardMaterial color="#4B3328" roughness={0.82} />
+        <meshStandardMaterial color="#271711" roughness={0.78} />
       </RoundedBox>
 
-      {/* Hardwood Plank Floor */}
+      {/* Oiled Walnut Plank Floor */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, -0.05]}
@@ -102,12 +102,12 @@ export function RoomShell() {
         <planeGeometry args={[6.8, 5.2]} />
         <meshStandardMaterial
           map={floorTex}
-          roughness={0.62}
-          metalness={0.04}
+          roughness={0.48}
+          metalness={0.08}
         />
       </mesh>
 
-      {/* Cozy Woven Rug in Front of Counter */}
+      {/* Heirloom Burgundy Woven Rug in Front of Counter */}
       <group position={[0, 0.012, 0.88]}>
         <RoundedBox
           args={[3.05, 0.022, 1.95]}
@@ -115,7 +115,7 @@ export function RoomShell() {
           smoothness={3}
           receiveShadow
         >
-          <meshStandardMaterial color="#8A3452" roughness={0.94} />
+          <meshStandardMaterial color="#4B1726" roughness={0.94} />
         </RoundedBox>
         <mesh
           position={[0, 0.012, 0]}
@@ -123,42 +123,41 @@ export function RoomShell() {
           receiveShadow
         >
           <planeGeometry args={[3.02, 1.92]} />
-          <meshStandardMaterial map={rugTex} roughness={0.94} />
+          <meshStandardMaterial map={rugTex} roughness={0.92} />
         </mesh>
-        {/* Cream Fringe Tassels on Left and Right Edges */}
+        {/* Antique Paper Fringe Tassels */}
         {rugTassels.map((zOffset, idx) => (
           <group key={idx}>
             <mesh position={[-1.56, 0, zOffset]} receiveShadow>
               <boxGeometry args={[0.09, 0.012, 0.04]} />
-              <meshStandardMaterial color="#FBE7C2" roughness={0.95} />
+              <meshStandardMaterial color="#DFD1B4" roughness={0.95} />
             </mesh>
             <mesh position={[1.56, 0, zOffset]} receiveShadow>
               <boxGeometry args={[0.09, 0.012, 0.04]} />
-              <meshStandardMaterial color="#FBE7C2" roughness={0.95} />
+              <meshStandardMaterial color="#DFD1B4" roughness={0.95} />
             </mesh>
           </group>
         ))}
       </group>
 
-      {/* Back Wall — Warm Cream Plaster */}
+      {/* Back Wall — Moody Antique Plaster */}
       <mesh position={[0, 1.9, -2.65]} receiveShadow>
         <boxGeometry args={[6.88, 3.8, 0.16]} />
-        <meshStandardMaterial color="#FFF4E6" roughness={0.88} />
+        <meshStandardMaterial color="#D6C4A8" roughness={0.9} />
       </mesh>
 
-      {/* Back Wall Wainscoting & Chair Rail */}
+      {/* Back Wall Dark Walnut Wainscoting & Chair Rail */}
       <group position={[0, 0, -2.56]}>
         <mesh position={[0, 0.48, 0]} receiveShadow>
           <boxGeometry args={[6.72, 0.96, 0.04]} />
-          <meshStandardMaterial color="#EBDAC6" roughness={0.78} />
+          <meshStandardMaterial color="#4E3124" roughness={0.68} />
         </mesh>
         {backSlats.map((xPos) => (
           <mesh key={xPos} position={[xPos, 0.48, 0.025]} receiveShadow>
             <boxGeometry args={[0.05, 0.88, 0.02]} />
-            <meshStandardMaterial color="#DEC7AE" roughness={0.75} />
+            <meshStandardMaterial color="#3B2319" roughness={0.68} />
           </mesh>
         ))}
-        {/* Chair Rail */}
         <RoundedBox
           args={[6.76, 0.08, 0.08]}
           radius={0.02}
@@ -167,19 +166,18 @@ export function RoomShell() {
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial map={walnutTex} roughness={0.62} />
+          <meshStandardMaterial map={walnutTex} roughness={0.55} />
         </RoundedBox>
-        {/* Baseboard Skirting */}
         <mesh position={[0, 0.08, 0.03]} receiveShadow>
           <boxGeometry args={[6.74, 0.16, 0.06]} />
-          <meshStandardMaterial color="#5C4033" roughness={0.7} />
+          <meshStandardMaterial color="#2C1A12" roughness={0.68} />
         </mesh>
       </group>
 
       {/* Left Wall with Circular Window Opening (inner face at x = -3.36) */}
       <group position={[-3.52, 0, -0.05]} rotation={[0, Math.PI / 2, 0]}>
         <mesh geometry={leftWallGeometry} receiveShadow castShadow>
-          <meshStandardMaterial color="#FFF2E2" roughness={0.88} />
+          <meshStandardMaterial color="#D1BE9F" roughness={0.9} />
         </mesh>
       </group>
 
@@ -187,12 +185,12 @@ export function RoomShell() {
       <group position={[-3.34, 0, -0.05]}>
         <mesh position={[0, 0.48, 0]} receiveShadow>
           <boxGeometry args={[0.04, 0.96, 5.18]} />
-          <meshStandardMaterial color="#EBDAC6" roughness={0.78} />
+          <meshStandardMaterial color="#4E3124" roughness={0.68} />
         </mesh>
         {sideSlats.map((zPos) => (
           <mesh key={zPos} position={[0.025, 0.48, zPos]} receiveShadow>
             <boxGeometry args={[0.02, 0.88, 0.05]} />
-            <meshStandardMaterial color="#DEC7AE" roughness={0.75} />
+            <meshStandardMaterial color="#3B2319" roughness={0.68} />
           </mesh>
         ))}
         <RoundedBox
@@ -203,28 +201,28 @@ export function RoomShell() {
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial map={walnutTex} roughness={0.62} />
+          <meshStandardMaterial map={walnutTex} roughness={0.55} />
         </RoundedBox>
         <mesh position={[0.03, 0.08, 0]} receiveShadow>
           <boxGeometry args={[0.06, 0.16, 5.2]} />
-          <meshStandardMaterial color="#5C4033" roughness={0.7} />
+          <meshStandardMaterial color="#2C1A12" roughness={0.68} />
         </mesh>
       </group>
 
-      {/* Right Wall — Warm Cream Enclosed Nook Wall */}
+      {/* Right Wall — Moody Antique Plaster */}
       <mesh position={[3.44, 1.9, -0.05]} receiveShadow>
         <boxGeometry args={[0.16, 3.8, 5.2]} />
-        <meshStandardMaterial color="#FFF4E6" roughness={0.88} />
+        <meshStandardMaterial color="#D6C4A8" roughness={0.9} />
       </mesh>
       <group position={[3.34, 0, -0.05]}>
         <mesh position={[0, 0.48, 0]} receiveShadow>
           <boxGeometry args={[0.04, 0.96, 5.18]} />
-          <meshStandardMaterial color="#EBDAC6" roughness={0.78} />
+          <meshStandardMaterial color="#4E3124" roughness={0.68} />
         </mesh>
         {sideSlats.map((zPos) => (
           <mesh key={zPos} position={[-0.025, 0.48, zPos]} receiveShadow>
             <boxGeometry args={[0.02, 0.88, 0.05]} />
-            <meshStandardMaterial color="#DEC7AE" roughness={0.75} />
+            <meshStandardMaterial color="#3B2319" roughness={0.68} />
           </mesh>
         ))}
         <RoundedBox
@@ -235,11 +233,11 @@ export function RoomShell() {
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial map={walnutTex} roughness={0.62} />
+          <meshStandardMaterial map={walnutTex} roughness={0.55} />
         </RoundedBox>
         <mesh position={[-0.03, 0.08, 0]} receiveShadow>
           <boxGeometry args={[0.06, 0.16, 5.2]} />
-          <meshStandardMaterial color="#5C4033" roughness={0.7} />
+          <meshStandardMaterial color="#2C1A12" roughness={0.68} />
         </mesh>
       </group>
 

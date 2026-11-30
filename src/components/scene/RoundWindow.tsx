@@ -206,14 +206,14 @@ export function RoundWindow({
             zIndexRange={[30, 0]}
             className="pointer-events-none select-none"
           >
-            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+            <div className="rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
               <p className="font-display text-xs font-semibold text-brown">
-                Round Sunlit Window
+                Archival Window
               </p>
-              <p className="text-[10px] text-berry">
+              <p className="text-[10px] tracking-wide text-gold">
                 {clueDiscovered
-                  ? "Click to watch the flying mail again"
-                  : "Click to peek outside"}
+                  ? "Inspect exterior again"
+                  : "Look outside the glass"}
               </p>
             </div>
           </Html>

@@ -1,23 +1,21 @@
 /**
  * Design tokens for The Lost & Found Department.
- * Shared across Tailwind UI and React Three Fiber materials.
+ * Dark walnut, aged brass, antique paper, deep burgundy, and warm amber.
  */
 export const STORYBOOK_PALETTE = {
-  cream: "#FFF8F1",
-  parchment: "#F6E9DA",
-  berry: "#A34063",
-  berryHover: "#8B3453",
-  brown: "#5C4033",
-  brownMuted: "#7D5E4F",
-  gold: "#F5C978",
-  goldDeep: "#D99B38",
-  goldSoft: "#FBE7C2",
-  sage: "#A9CDBA",
-  sageSoft: "#E6F2EB",
+  espresso: "#1A110E",
+  walnutDark: "#251915",
+  burgundy: "#7D2943",
+  burgundyHover: "#963452",
+  antiquePaper: "#F2E6D0",
+  mutedParchment: "#BFA98E",
+  agedBrass: "#CFA15A",
+  amberGlow: "#F5BA63",
+  sageInk: "#6F9481",
 } as const;
 
 export const DEPARTMENT_META = {
   title: "The Lost & Found Department",
-  tagline: "Bureau of Misplaced Pages & Wayward URLs",
-  curator: "Pipkin",
+  tagline: "Archival Bureau of Misplaced Routes & Wayward Parcels",
+  curator: "Inspector Pipkin",
 } as const;

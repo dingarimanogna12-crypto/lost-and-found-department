@@ -93,6 +93,11 @@ export type PipkinAnimationState =
 
 export type CameraFocusPreset =
   | "overview"
+  | "intro-closeup"
+  | "intro-push"
+  | "intro-pipkin"
+  | "intro-label"
+  | "final-closeup"
   | "counter-parcel"
   | "desk"
   | "lamp"

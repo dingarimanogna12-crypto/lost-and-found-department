@@ -15,15 +15,14 @@ interface ParcelItemProps {
   isFeatured?: boolean;
   crashNonce?: number;
   wobbleNonce?: number;
+  isAnticipating?: boolean;
   isOpened?: boolean;
   onSelect: (parcel: InspectableParcel) => void;
 }
 
 /**
- * Interactive stylized mysterious parcel placed on the office shelves or
- * featured reception arrival cushion.
- * Supports crash-landing, wobble reactions, celebration opening, hover tooltip,
- * and gentle float animation.
+ * Interactive stylized parcel with physical drop-and-slide settling, close-up
+ * inspection pull, wobble reactions, and staged final unwrap reveal.
  */
 export function ParcelItem({
   parcel,
@@ -31,6 +30,7 @@ export function ParcelItem({
   isFeatured = false,
   crashNonce = 0,
   wobbleNonce = 0,
+  isAnticipating = false,
   isOpened = false,
   onSelect,
 }: ParcelItemProps) {
@@ -80,61 +80,76 @@ export function ParcelItem({
     }
 
     const crashProgress = 1 - crashDropRef.current;
-    // Bouncy drop from y + 1.05 down onto the counter
+    // Dramatic drop + slide across desk onto velvet cushion
     const crashOffsetY =
       crashDropRef.current > 0
         ? Math.max(
             0,
-            Math.pow(crashDropRef.current, 1.5) * 1.05 +
-              Math.abs(Math.sin(crashProgress * Math.PI * 2.5)) *
+            Math.pow(crashDropRef.current, 1.65) * 1.35 +
+              Math.abs(Math.sin(crashProgress * Math.PI * 2.2)) *
                 crashDropRef.current *
-                0.14,
+                0.1,
           )
         : 0;
+    const crashSlideX =
+      crashDropRef.current > 0 ? -crashDropRef.current * 0.24 : 0;
+    const crashSlideZ =
+      crashDropRef.current > 0 ? -crashDropRef.current * 0.14 : 0;
+
+    const anticipationShake = isAnticipating
+      ? Math.sin(t * 28) * 0.12
+      : 0;
 
     const wobbleZ =
       wobbleTimerRef.current > 0
         ? Math.sin(wobbleTimerRef.current * 28) * wobbleTimerRef.current * 0.24
         : 0;
 
-    const idleFloat = isFeatured && !isOpened ? Math.sin(t * 2.0) * 0.014 : 0;
+    const idleFloat =
+      isFeatured && !isOpened && !isAnticipating
+        ? Math.sin(t * 1.9) * 0.012
+        : 0;
     const targetY =
       (isOpened
-        ? parcel.position[1] + 0.16 + Math.sin(t * 2.6) * 0.03
-        : isSelected
-          ? parcel.position[1] + 0.14 + Math.sin(t * 2.4) * 0.028
-          : hovered
-            ? parcel.position[1] + 0.055
-            : parcel.position[1] + idleFloat) + crashOffsetY;
+        ? parcel.position[1] + 0.18 + Math.sin(t * 2.3) * 0.025
+        : isAnticipating
+          ? parcel.position[1] + 0.08
+          : isSelected
+            ? parcel.position[1] + 0.16 + Math.sin(t * 2.2) * 0.024
+            : hovered
+              ? parcel.position[1] + 0.055
+              : parcel.position[1] + idleFloat) + crashOffsetY;
 
-    const targetZ = isSelected
-      ? parcel.position[2] + (isFeatured ? 0.08 : 0.22)
-      : hovered
-        ? parcel.position[2] + (isFeatured ? 0.03 : 0.06)
-        : parcel.position[2];
+    const targetX = parcel.position[0] + crashSlideX;
+    const targetZ =
+      (isSelected
+        ? parcel.position[2] + (isFeatured ? 0.16 : 0.34)
+        : hovered
+          ? parcel.position[2] + (isFeatured ? 0.04 : 0.08)
+          : parcel.position[2]) + crashSlideZ;
 
     const targetScale = isOpened
-      ? 1.14
-      : isSelected
-        ? 1.1
-        : hovered
-          ? 1.055
-          : 1;
+      ? 1.16
+      : isAnticipating
+        ? 1.08 + Math.sin(t * 20) * 0.03
+        : isSelected
+          ? 1.18
+          : hovered
+            ? 1.06
+            : 1;
 
-    group.position.x = THREE.MathUtils.lerp(
-      group.position.x,
-      parcel.position[0],
-      Math.min(1, delta * 9),
-    );
+    group.position.x =
+      crashDropRef.current > 0
+        ? targetX
+        : THREE.MathUtils.lerp(group.position.x, targetX, Math.min(1, delta * 8));
     group.position.y =
       crashDropRef.current > 0
         ? targetY
         : THREE.MathUtils.lerp(group.position.y, targetY, Math.min(1, delta * 9));
-    group.position.z = THREE.MathUtils.lerp(
-      group.position.z,
-      targetZ,
-      Math.min(1, delta * 9),
-    );
+    group.position.z =
+      crashDropRef.current > 0
+        ? targetZ
+        : THREE.MathUtils.lerp(group.position.z, targetZ, Math.min(1, delta * 8));
 
     const nextScale = THREE.MathUtils.lerp(
       group.scale.x,
@@ -144,11 +159,11 @@ export function ParcelItem({
     group.scale.setScalar(nextScale);
 
     const targetRotY = isOpened
-      ? parcel.rotation[1] + t * 0.9
+      ? parcel.rotation[1] + t * 0.75
       : isSelected
-        ? parcel.rotation[1] + Math.sin(t * 1.4) * 0.22
+        ? parcel.rotation[1] + Math.sin(t * 1.4) * 0.25
         : hovered
-          ? parcel.rotation[1] + 0.12
+          ? parcel.rotation[1] + 0.14
           : parcel.rotation[1];
     group.rotation.y = THREE.MathUtils.lerp(
       group.rotation.y,
@@ -157,7 +172,7 @@ export function ParcelItem({
     );
     group.rotation.z = THREE.MathUtils.lerp(
       group.rotation.z,
-      parcel.rotation[2] + wobbleZ,
+      parcel.rotation[2] + wobbleZ + anticipationShake,
       Math.min(1, delta * 14),
     );
 
@@ -544,21 +559,17 @@ export function ParcelItem({
           zIndexRange={[30, 0]}
           className="pointer-events-none select-none"
         >
-          <div className="min-w-[176px] rounded-2xl border border-brown/20 bg-cream/95 px-3 py-2 text-center shadow-lg backdrop-blur-sm">
-            <p className="text-[10px] font-medium tracking-wider text-berry uppercase">
+          <div className="min-w-[176px] rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md">
+            <p className="text-[10px] font-medium tracking-wider text-gold uppercase">
               {generated
-                ? `${parcel.catalogCode} • Found for ${parcel.originalPath}`
-                : `${parcel.catalogCode} • ${parcel.cubbyLabel}`}
+                ? `${parcel.catalogCode} · ${parcel.originalPath}`
+                : `${parcel.catalogCode} · ${parcel.cubbyLabel}`}
             </p>
             <p className="font-display text-xs font-semibold text-brown whitespace-nowrap">
               {parcel.title}
             </p>
             <p className="mt-0.5 text-[10px] text-brown-muted">
-              {isSelected
-                ? "Click to put back"
-                : generated
-                  ? "Click to investigate missing page"
-                  : "Click to inspect"}
+              {generated ? "Inspect impossible parcel" : "Inspect shelf curio"}
             </p>
           </div>
         </Html>

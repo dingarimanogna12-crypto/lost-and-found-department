@@ -10,46 +10,47 @@ export const IMPOSSIBLE_PARCEL_LABEL =
   "TO: SOMEONE WHO DEFINITELY HAD THEIR LIFE TOGETHER.";
 
 /**
- * Generates the three interactive clues for The Case of the Impossible Parcel,
- * dynamically incorporating the visitor's missing URL and generated parcel theme.
+ * Generates the three archival investigation clues for The Case of the
+ * Impossible Parcel, incorporating the visitor's missing URL and parcel theme.
  */
 export function buildMysteryClues(parcel: GeneratedLostParcel): MysteryClue[] {
   return [
     {
       id: "ticket",
       number: 1,
-      title: "Suspicious Delivery Ticket",
-      sourceLabel: "Detective Desk Ledger",
-      hint: "Inspect the open ledger & delivery ticket on the reception counter.",
-      summary: `Priority Stub #404-A: "Reroute to '${parcel.originalPath}'. Sender insists they had their life together five minutes ago."`,
+      title: "Misrouted Delivery Ticket",
+      sourceLabel: "Detective Desk",
+      hint: "Sweep the magnifying glass over the ledger ticket on the counter.",
+      summary: `Ledger Entry #404-A: "Requested '${parcel.originalPath}'. Sender provided high confidence and zero valid street numbers."`,
       funnyNote:
-        "Stamped 'FRAGILE: CONTAINS PURE AUDACITY & 3 UNREAD REMINDERS.'",
+        "Margin note: 'Handle gently. Contains unfiled ambition.'",
     },
     {
       id: "postcard",
       number: 2,
       title: "Secret-Ink Postcard",
-      sourceLabel: "Banker's Desk Lamp",
-      hint: "Toggle or shine the warm brass desk lamp to reveal hidden ink.",
-      summary: `Hidden golden script: "Dear wanderer, ${parcel.clue} Return via the ${parcel.theme.toUpperCase()} sorting chute."`,
+      sourceLabel: "Banker's Lamp",
+      hint: "Throw the brass switch on the desk lamp to reveal hidden ink.",
+      summary: `Thermal script: "${parcel.clue} Route via the ${parcel.theme.toUpperCase()} archival chute."`,
       funnyNote:
-        "P.S. Do NOT feed this parcel after midnight. It prefers Earl Grey.",
+        "Footnote: 'If found after midnight, offer black tea and lower expectations.'",
     },
     {
       id: "stamp",
       number: 3,
-      title: "Airborne Parcel Stamp",
-      sourceLabel: "Round Sunlit Window",
-      hint: "Look outside the round window on the left wall for unexpected mail.",
-      summary: `Official Wax Seal: "CATEGORY: ${parcel.objectType.toUpperCase()} — ${parcel.recovery.hasMatch ? `VALID DESTINATION: ${parcel.recovery.suggestions[0].label}` : "SAFE RETURN TO MAIN HALL"}"`,
+      title: "Window-Sill Dispatch Seal",
+      sourceLabel: "Round Window",
+      hint: "Inspect the exterior glass of the round window on the left wall.",
+      summary: `Official Postmark: "CLASS: ${parcel.objectType.toUpperCase()} — ${parcel.recovery.hasMatch ? `VERIFIED ROUTE: ${parcel.recovery.suggestions[0].label}` : "RETURN TO MAIN HALL"}"`,
       funnyNote:
-        "Delivered by an overcaffeinated carrier pigeon who refused to sign a receipt.",
+        "Dropped on the sill by an overworked pigeon who left no forwarding address.",
     },
   ];
 }
 
 /**
- * Interactive dialogue choices where the player's answer shapes Pipkin's reaction.
+ * Interactive dialogue choices where the visitor's answer determines Pipkin's
+ * physical reaction and dry-witty reply.
  */
 export const MYSTERY_DIALOGUE_PROMPTS: Record<
   "contents" | "fourthWall",
@@ -57,28 +58,28 @@ export const MYSTERY_DIALOGUE_PROMPTS: Record<
 > = {
   contents: {
     id: "contents",
-    question: "What do you think is inside this impossible parcel?",
+    question: "Before I sign the intake form—what do you suspect is inside?",
     options: [
       {
         id: "million-dollars",
         label: "A million dollars?",
         pipkinReaction: "suspicion",
         pipkinReply:
-          "If there were a million dollars in here, I wouldn't be working the 404 shift in a wool coat. Let me shake it... nope, sounds like paperclips.",
+          "If it held a million dollars, I wouldn't be auditing misprints at a miniature desk. Listen closely—it rattles like paperclips and regret.",
       },
       {
         id: "missing-motivation",
         label: "Someone's missing motivation.",
         pipkinReaction: "laughing",
         pipkinReply:
-          "Oof, too real, traveler! Handle it gently—misplaced motivation bruises easily and smells faintly of cold coffee.",
+          "Remarkably plausible. Handle with care—lost motivation bruises on impact and smells faintly of lukewarm espresso.",
       },
       {
         id: "angry-pigeon",
         label: "A very angry pigeon.",
         pipkinReaction: "panic",
         pipkinReply:
-          "DON'T SAY THAT! Last time a pigeon arrived at this desk, it audited my stamp drawer and stole my lunch!",
+          "Do not joke about that. The last pigeon that cleared customs here audited my stamp drawer and refused to leave.",
         parcelWobble: true,
       },
     ],
@@ -86,77 +87,78 @@ export const MYSTERY_DIALOGUE_PROMPTS: Record<
   fourthWall: {
     id: "fourthWall",
     question:
-      "Wait a second... why are WE exploring a 3D post office on a 404 page anyway?",
+      "Between us: why are we conducting a full forensic inquiry on a 404 page?",
     options: [
       {
         id: "wrong-url",
-        label: "Because someone typed the wrong URL.",
+        label: "Someone mistyped the address.",
         pipkinReaction: "laughing",
         pipkinReply:
-          "Classic human thumbs! Honestly, typos keep this tiny department in business.",
+          "Human thumbs remain our most reliable source of overtime. Carry on.",
       },
       {
         id: "pet-clerk",
-        label: "I only came to see Pipkin.",
+        label: "I came to inspect the inspector.",
         pipkinReaction: "celebration",
         pipkinReply:
-          "I am a dignified postal official! ...Okay, fine, you get one celebratory hop.",
+          "I am a senior postal archivist, thank you. Though I suppose the brass badge does catch the light.",
       },
       {
         id: "check-404",
-        label: "Making sure it still returns HTTP 404.",
+        label: "Verifying it still returns HTTP 404.",
         pipkinReaction: "suspicion",
         pipkinReply:
-          "Of course it's a real HTTP 404! Do I look like a sneaky 200 redirect in a tiny hat?!",
+          "Genuine HTTP 404, signed and sealed. Do I look like a dishonest 200 redirect to you?",
       },
     ],
   },
 };
 
 /**
- * Unique funny descriptions and surprise reactions for each of the 6 shelf parcels.
+ * Dry, intelligent investigator commentary and physical surprises for the six
+ * archival shelf curios.
  */
 export const SHELF_PARCEL_HUMOR: Record<string, ShelfParcelHumor> = {
   "parcel-berry-box": {
     reaction: "laughing",
     pipkinLine:
-      "Careful! Every time you tap the Velvet Ribbon Parcel, it squeaks like a polite teacup.",
-    surpriseTag: "Surprise: Emits a tiny aristocratic squeak!",
+      "Please don't touch the evidence. ...Too late. That Velvet Ribbon Parcel emits an aristocratic squeak when disturbed.",
+    surpriseTag: "Physical anomaly: Emits a restrained velvet squeak.",
   },
   "parcel-starlight-scroll": {
     reaction: "suspicion",
     pipkinLine:
-      "That Brass-Capped Map Tube only points toward snacks. Completely useless for navigation.",
-    surpriseTag: "Surprise: Compass needle spins straight toward tea time.",
+      "That brass map cylinder has pointed steadily toward the kettle since Tuesday. Entirely useless for navigation.",
+    surpriseTag: "Physical anomaly: Internal compass ignores magnetic north.",
   },
   "parcel-sunlit-hatbox": {
     reaction: "panic",
     pipkinLine:
-      "Whoa—something inside the Milliner's Box just sneezed! Definitely not our impossible parcel!",
-    surpriseTag: "Surprise: A tiny feather drifted out of the lid!",
+      "Careful—something inside the milliner's box just sneezed. I have decided not to open it during this fiscal quarter.",
+    surpriseTag: "Physical anomaly: Faint sneeze detected inside lid.",
   },
   "parcel-twine-satchel": {
     reaction: "confused",
     pipkinLine:
-      "That Cross-Tied Kraft Bundle has an overdue library slip from 1842. Someone owes 4,000 acorns in late fees.",
-    surpriseTag: "Surprise: Overdue receipt dated 1842.",
+      "An overdue library ledger from 1842. Someone owes four thousand acorns in compound interest.",
+    surpriseTag: "Archival note: Overdue slip stamped 1842.",
   },
   "parcel-keepsake-tin": {
     reaction: "thinking",
     pipkinLine:
-      "The Sage Keepsake Chest ticks faster whenever someone whispers 'deadline'. Very mysterious.",
-    surpriseTag: "Surprise: Ticks dramatically in 4/4 time.",
+      "The Sage Keepsake Chest ticks faster whenever someone says 'submission deadline'. Unsettling.",
+    surpriseTag: "Physical anomaly: Audible pocket-watch cadence.",
   },
   "parcel-striped-post": {
     reaction: "annoyance",
     pipkinLine:
-      "Ugh, that Airmail Packet just holds passive-aggressive sticky notes from past browsers.",
-    surpriseTag: "Surprise: Note inside reads 'Per my previous URL...'",
+      "I am beginning to regret opening this department. That packet contains solely sticky notes reading 'Per my last URL.'",
+    surpriseTag: "Archival note: Marked 'Per my previous request.'",
   },
 };
 
 /**
- * Builds the 3 plausible sorting destinations for the final challenge.
+ * Builds the 3 sorting destinations for the final resolution challenge.
  */
 export function buildSortingChallenge(parcel: GeneratedLostParcel): {
   prompt: string;
@@ -165,45 +167,45 @@ export function buildSortingChallenge(parcel: GeneratedLostParcel): {
 } {
   const correctLabel = parcel.recovery.hasMatch
     ? parcel.recovery.suggestions[0].label
-    : `Bureau of ${parcel.title} (${parcel.theme.toUpperCase()} Archive)`;
+    : `Archival Vault: ${parcel.title}`;
 
   const correctSubtitle = parcel.recovery.hasMatch
-    ? `Verified route (${parcel.recovery.suggestions[0].path}) — matches Stamp & Ticket!`
-    : `Matches the ${parcel.objectType} seal and secret-ink postcard!`;
+    ? `Verified destination (${parcel.recovery.suggestions[0].path}) · Matches Ticket & Stamp`
+    : `Matches the ${parcel.objectType} seal and secret-ink postcard`;
 
   return {
-    prompt: `All three clues point to one proper sorting chute for "${parcel.title}". Where does it belong?`,
+    prompt: `Three clues logged. Choose the proper destination chute for "${parcel.title}".`,
     options: [
       {
         id: "wrong-terms",
-        label: "The Vault of Unread Terms & Conditions",
-        subtitle: "Basement Chute #99 · Never opened since 1998",
+        label: "Basement Vault of Unread Terms & Conditions",
+        subtitle: "Chute #99 · Sealed since 1998",
         isCorrect: false,
-        feedbackTitle: "Wrong Chute!",
+        feedbackTitle: "Incorrect Chute.",
         pipkinReaction: "annoyance",
         pipkinFeedback:
-          "Nope! That vault is already jammed with cookies banners—check your secret-ink postcard clue again!",
+          "That vault is already jammed with cookie notices. Re-read the secret-ink postcard before I file a formal sigh.",
       },
       {
         id: "correct-chute",
         label: correctLabel,
         subtitle: correctSubtitle,
         isCorrect: true,
-        feedbackTitle: "Case Solved!",
+        feedbackTitle: "Verified Match.",
         pipkinReaction: "celebration",
-        pipkinFeedback: `BINGO! "${parcel.title}" belongs right here! Opening the impossible parcel now!`,
+        pipkinFeedback: `Impeccable deduction. "${parcel.title}" clears customs—unsealing the parcel now.`,
       },
       {
         id: "wrong-limbo",
-        label: "Bureaucratic Limbo (Floor 404½)",
-        subtitle: "Endless Hold Music · Please wait 400 years",
+        label: "Bureaucratic Limbo (Mezzanine 404½)",
+        subtitle: "Endless Hold Music · Est. Forever",
         isCorrect: false,
-        feedbackTitle: "Oh dear, wrong floor!",
+        feedbackTitle: "Wrong Floor.",
         pipkinReaction: "confused",
         pipkinFeedback:
-          "Haha, tempting—but Clue #3's window stamp explicitly forbids sending adorable parcels to Floor 404½! Try another!",
+          "Amusing, yet strictly forbidden by Clue #3's window seal. Examine the stamp category again.",
       },
     ],
-    revealedContents: `Inside "${parcel.title}": One (1) Slightly Crumpled Spare Motivation, a Pocket Golden Duck of Eternal Focus, Three Unmatched Socks, and a VIP Pass back from "${parcel.originalPath}"!`,
+    revealedContents: `Unsealed from "${parcel.title}": One (1) Slightly Crumpled Spare Motivation, a Brass Duck of Unwavering Focus, Three Unmatched Socks, and a Validated Return Pass from "${parcel.originalPath}".`,
   };
 }

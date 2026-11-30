@@ -1,34 +1,34 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fff8f1;
-  --foreground: #5c4033;
-  --surface: #f6e9da;
-  --berry: #a34063;
-  --berry-hover: #8b3453;
-  --brown: #5c4033;
-  --brown-muted: #7d5e4f;
-  --gold: #f5c978;
-  --gold-deep: #d99b38;
-  --gold-soft: #fbe7c2;
-  --sage: #a9cdba;
-  --sage-soft: #e6f2eb;
+  --background: #1a110e;
+  --foreground: #f2e6d0;
+  --surface: #251915;
+  --berry: #7d2943;
+  --berry-hover: #963452;
+  --brown: #f2e6d0;
+  --brown-muted: #bfa98e;
+  --gold: #cfa15a;
+  --gold-deep: #b38138;
+  --gold-soft: #3a2a1d;
+  --sage: #6f9481;
+  --sage-soft: #1f2d26;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-cream: #fff8f1;
-  --color-parchment: #f6e9da;
-  --color-berry: #a34063;
-  --color-berry-hover: #8b3453;
-  --color-brown: #5c4033;
-  --color-brown-muted: #7d5e4f;
-  --color-gold: #f5c978;
-  --color-gold-deep: #d99b38;
-  --color-gold-soft: #fbe7c2;
-  --color-sage: #a9cdba;
-  --color-sage-soft: #e6f2eb;
+  --color-cream: #1a110e;
+  --color-parchment: #251915;
+  --color-berry: #7d2943;
+  --color-berry-hover: #963452;
+  --color-brown: #f2e6d0;
+  --color-brown-muted: #bfa98e;
+  --color-gold: #cfa15a;
+  --color-gold-deep: #b38138;
+  --color-gold-soft: #3a2a1d;
+  --color-sage: #6f9481;
+  --color-sage-soft: #1f2d26;
   --font-display: var(--font-fraunces);
   --font-sans: var(--font-fredoka);
 }
@@ -49,8 +49,8 @@ h3,
 }
 
 :focus-visible {
-  outline: 3px solid var(--berry);
-  outline-offset: 3px;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

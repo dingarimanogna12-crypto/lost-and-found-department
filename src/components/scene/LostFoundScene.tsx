@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   Bell,
   Compass,
+  FastForward,
   Home,
   LampDesk,
   Loader2,
@@ -68,7 +69,17 @@ import {
   playClueDiscoverySound,
   playComedicBoingSound,
   playCrashThudSound,
+  playMechanicalRumbleSound,
 } from "@/components/scene/audio";
+
+type IntroPhase =
+  | "closeup"
+  | "push"
+  | "impact"
+  | "settle"
+  | "pipkin-react"
+  | "label-focus"
+  | "done";
 
 function checkWebGLAvailability(): boolean {
   if (typeof window === "undefined") return true;
@@ -81,6 +92,11 @@ function checkWebGLAvailability(): boolean {
   } catch {
     return false;
   }
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 interface ErrorBoundaryState {
@@ -110,17 +126,17 @@ function WebGLFallback({ reason }: { reason: string }) {
     <div
       role="region"
       aria-label="3D Office Fallback"
-      className="flex min-h-[280px] w-full flex-col items-center justify-center rounded-3xl border-2 border-brown/15 bg-gradient-to-b from-gold-soft/45 via-parchment to-cream p-6 text-center shadow-[0_24px_60px_-28px_rgba(92,64,51,0.3)] sm:min-h-[340px] sm:p-8"
+      className="flex min-h-[280px] w-full flex-col items-center justify-center rounded-2xl border border-gold/30 bg-gradient-to-b from-[#2b1e18] via-parchment to-cream p-6 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.8)] sm:min-h-[340px] sm:p-8"
     >
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-brown/15 bg-cream text-berry">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-gold/35 bg-cream text-gold">
         <Package className="h-6 w-6" aria-hidden="true" />
       </div>
       <h2 className="font-display text-2xl font-semibold text-brown">
-        3D View Unavailable
+        Archive Chamber Offline
       </h2>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-brown-muted">
-        {reason} You can still investigate all clues, talk with Pipkin, and
-        solve the Case File below.
+        {reason} You may still review the evidence, question Pipkin, and close
+        Dossier #404 below.
       </p>
     </div>
   );
@@ -145,14 +161,17 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
   const [bellCount, setBellCount] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [focusPreset, setFocusPreset] =
-    useState<CameraFocusPreset>("overview");
+    useState<CameraFocusPreset>("intro-closeup");
   const [focusNonce, setFocusNonce] = useState(0);
+  const [snapImmediate, setSnapImmediate] = useState(true);
+
+  const [introPhase, setIntroPhase] = useState<IntroPhase>("closeup");
+  const [featuredParcelVisible, setFeaturedParcelVisible] = useState(false);
 
   const [pipkinState, setPipkinState] =
-    useState<PipkinAnimationState>("panic");
-  const [customDialogue, setCustomDialogue] = useState<string | null>(
-    "OH NO. NOT THIS ONE AGAIN.",
-  );
+    useState<PipkinAnimationState>("idle");
+  const [customDialogue, setCustomDialogue] = useState<string | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [activePrompt, setActivePrompt] =
     useState<DialogueChoicePrompt | null>(null);
 
@@ -161,12 +180,14 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
   const [showTip, setShowTip] = useState(true);
 
   const [crashNonce, setCrashNonce] = useState(0);
+  const [impactNonce, setImpactNonce] = useState(0);
   const [wobbleNonce, setWobbleNonce] = useState(0);
   const [shelfSurpriseNonce, setShelfSurpriseNonce] = useState(0);
 
   const [wrongChoiceMessage, setWrongChoiceMessage] = useState<string | null>(
     null,
   );
+  const [isAnticipating, setIsAnticipating] = useState(false);
   const [caseSolved, setCaseSolved] = useState(false);
 
   const generatedParcel = useMemo(
@@ -182,24 +203,73 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     [generatedParcel],
   );
 
+  const introTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const hasBootedIntroRef = useRef(false);
   const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const secondaryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mutedRef = useRef(muted);
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
   const bellBurstRef = useRef<{ count: number; lastTime: number }>({
     count: 0,
     lastTime: 0,
   });
+
+  const introActive = introPhase !== "done";
+
+  const clearIntroTimers = useCallback(() => {
+    introTimersRef.current.forEach((timer) => clearTimeout(timer));
+    introTimersRef.current = [];
+  }, []);
 
   const clearStateTimers = useCallback(() => {
     if (stateTimerRef.current) {
       clearTimeout(stateTimerRef.current);
       stateTimerRef.current = null;
     }
-    if (secondaryTimerRef.current) {
-      clearTimeout(secondaryTimerRef.current);
-      secondaryTimerRef.current = null;
+    if (speakTimerRef.current) {
+      clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
     }
   }, []);
+
+  const triggerDialogue = useCallback((line: string | null) => {
+    setCustomDialogue(line);
+    if (speakTimerRef.current) {
+      clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
+    if (line) {
+      setIsSpeaking(true);
+      speakTimerRef.current = setTimeout(() => {
+        setIsSpeaking(false);
+      }, 2100);
+    } else {
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  const focusCamera = useCallback(
+    (preset: CameraFocusPreset, immediate = false) => {
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+      setSnapImmediate(immediate);
+      setFocusPreset(preset);
+      setFocusNonce((n) => n + 1);
+      if (immediate) {
+        snapTimerRef.current = setTimeout(() => {
+          setSnapImmediate(false);
+        }, 120);
+      }
+    },
+    [],
+  );
 
   const showTimedBanner = useCallback((message: string) => {
     setClueBanner(message);
@@ -209,37 +279,128 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     }, 3600);
   }, []);
 
-  const scheduleOpeningFollowup = useCallback(() => {
+  const finishIntroImmediate = useCallback(() => {
+    clearIntroTimers();
     clearStateTimers();
-    stateTimerRef.current = setTimeout(() => {
+    setIntroPhase("done");
+    setFeaturedParcelVisible(true);
+    focusCamera("overview", true);
+    setPipkinState("confused");
+    triggerDialogue(
+      `Stamped "${IMPOSSIBLE_PARCEL_LABEL}". Destination "${generatedParcel.originalPath}" isn't on any ledger. Inspect the desk, lamp, and window for three corroborating clues.`,
+    );
+    setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.contents);
+  }, [
+    clearIntroTimers,
+    clearStateTimers,
+    focusCamera,
+    generatedParcel.originalPath,
+    triggerDialogue,
+  ]);
+
+  const startOpeningSequence = useCallback(() => {
+    clearIntroTimers();
+    clearStateTimers();
+
+    if (prefersReducedMotion()) {
+      finishIntroImmediate();
+      return;
+    }
+
+    setIntroPhase("closeup");
+    setFeaturedParcelVisible(false);
+    focusCamera("intro-closeup", true);
+    setPipkinState("idle");
+    triggerDialogue(null);
+    setActivePrompt(null);
+    playMechanicalRumbleSound(mutedRef.current);
+
+    const schedule = (delay: number, fn: () => void) => {
+      const id = setTimeout(fn, delay);
+      introTimersRef.current.push(id);
+    };
+
+    schedule(520, () => {
+      setIntroPhase("push");
+      focusCamera("intro-push", false);
+    });
+
+    schedule(1450, () => {
+      setIntroPhase("impact");
+      setFeaturedParcelVisible(true);
+      setCrashNonce((n) => n + 1);
+      setImpactNonce((n) => n + 1);
+      playCrashThudSound(mutedRef.current);
+      setPipkinState("panic");
+    });
+
+    schedule(2150, () => {
+      setIntroPhase("settle");
+      focusCamera("intro-pipkin", false);
+    });
+
+    schedule(3100, () => {
+      setIntroPhase("pipkin-react");
+      setPipkinState("suspicion");
+      triggerDialogue(
+        "Not again. Unregistered weight, brass-bound, and entirely unannounced.",
+      );
+    });
+
+    schedule(3950, () => {
+      setIntroPhase("label-focus");
+      focusCamera("intro-label", false);
+    });
+
+    schedule(5250, () => {
+      setIntroPhase("done");
+      focusCamera("overview", false);
       setPipkinState("confused");
-      setCustomDialogue(
-        `That parcel labeled "${IMPOSSIBLE_PARCEL_LABEL}" just crashed onto my desk! The address for "${generatedParcel.originalPath}" is incomplete—help me find 3 clues!`,
+      triggerDialogue(
+        `Stamped "${IMPOSSIBLE_PARCEL_LABEL}". Destination "${generatedParcel.originalPath}" isn't on any ledger. Inspect the desk, lamp, and window for three corroborating clues.`,
       );
       setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.contents);
-    }, 2400);
-  }, [clearStateTimers, generatedParcel.originalPath]);
-
-  const runOpeningSequence = useCallback(() => {
-    clearStateTimers();
-    setPipkinState("panic");
-    setCustomDialogue("OH NO. NOT THIS ONE AGAIN.");
-    setActivePrompt(null);
-    scheduleOpeningFollowup();
-  }, [clearStateTimers, scheduleOpeningFollowup]);
+    });
+  }, [
+    clearIntroTimers,
+    clearStateTimers,
+    finishIntroImmediate,
+    focusCamera,
+    generatedParcel.originalPath,
+    triggerDialogue,
+  ]);
 
   useEffect(() => {
-    scheduleOpeningFollowup();
+    if (!sceneReady || hasBootedIntroRef.current) return;
+    hasBootedIntroRef.current = true;
+    const bootTimer = setTimeout(() => {
+      startOpeningSequence();
+    }, 40);
+
     return () => {
+      clearTimeout(bootTimer);
+    };
+  }, [sceneReady, startOpeningSequence]);
+
+  useEffect(() => {
+    return () => {
+      clearIntroTimers();
       clearStateTimers();
       if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
     };
-  }, [clearStateTimers, scheduleOpeningFollowup]);
+  }, [clearIntroTimers, clearStateTimers]);
 
-  function focusCamera(preset: CameraFocusPreset) {
-    setFocusPreset(preset);
-    setFocusNonce((n) => n + 1);
-  }
+  useEffect(() => {
+    if (!introActive) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        finishIntroImmediate();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [finishIntroImmediate, introActive]);
 
   const discoverClue = useCallback(
     (id: ClueId) => {
@@ -250,7 +411,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
         const clueObj = clues.find((c) => c.id === id);
         if (clueObj) {
           playClueDiscoverySound(muted);
-          showTimedBanner(`Clue #${clueObj.number} Found: ${clueObj.title}!`);
+          showTimedBanner(`Exhibit #${clueObj.number}: ${clueObj.title}`);
         }
         return next;
       });
@@ -259,13 +420,15 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
   );
 
   const handlePutParcelBack = useCallback(() => {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     setSelectedParcel(null);
-    setCustomDialogue(null);
+    triggerDialogue(null);
     setPipkinState(caseSolved ? "celebration" : "idle");
-  }, [caseSolved, clearStateTimers]);
+  }, [caseSolved, clearStateTimers, introActive, isAnticipating, triggerDialogue]);
 
   function handleSelectParcel(parcel: InspectableParcel) {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     setShowTip(false);
     if (selectedParcel?.id === parcel.id) {
@@ -277,8 +440,8 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
 
     if (isGeneratedParcel(parcel)) {
       focusCamera("counter-parcel");
-      setCustomDialogue(
-        `Careful with ${parcel.title}! Look at that label—let's check its clues before sorting it.`,
+      triggerDialogue(
+        `Handle ${parcel.title} carefully. Check its tag, then gather three exhibits around the room before filing it.`,
       );
       setPipkinState("thinking");
       if (!activePrompt && discoveredClues.length < 3) {
@@ -290,35 +453,37 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
       const humor = SHELF_PARCEL_HUMOR[parcel.id];
       if (humor) {
         setPipkinState(humor.reaction);
-        setCustomDialogue(humor.pipkinLine);
+        triggerDialogue(humor.pipkinLine);
       } else {
         setPipkinState("thinking");
-        setCustomDialogue(`Hmm... ${parcel.title} is curious, isn't it?`);
+        triggerDialogue(`Logged under shelf curios: ${parcel.title}.`);
       }
     }
   }
 
   function handleInspectDesk() {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     focusCamera("desk");
     const alreadyFound = discoveredClues.includes("ticket");
     discoverClue("ticket");
 
     setPipkinState(alreadyFound ? "thinking" : "excited");
-    setCustomDialogue(
+    triggerDialogue(
       alreadyFound
-        ? `That delivery ticket still reads "${generatedParcel.originalPath}"—and "CONTAINS PURE AUDACITY"!`
-        : "AHA! Look at that delivery ticket under the magnifier! That's Clue #1 in your Case Notebook!",
+        ? `The carbon slip still reads "${generatedParcel.originalPath}"—flagged "NO RETURN ADDRESS / QUESTIONABLE AERODYNAMICS."`
+        : "Exhibit 01 under the magnifier: a carbon delivery slip bearing your missing route.",
     );
 
     if (!alreadyFound) {
       stateTimerRef.current = setTimeout(() => {
         setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.fourthWall);
-      }, 1800);
+      }, 1700);
     }
   }
 
   function handleToggleLamp() {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     focusCamera("lamp");
     const nextLamp = !lampOn;
@@ -329,26 +494,27 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
 
     if (!nextLamp) {
       setPipkinState(alreadyFound ? "panic" : "excited");
-      setCustomDialogue(
+      triggerDialogue(
         alreadyFound
-          ? "WHO TURNED OUT THE SUN?! Everything's spooky! Switch it back on!"
-          : "EEEEK! Wait—in the dim light, invisible ink just lit up on that postcard! Clue #2 logged in your notebook!",
+          ? "Lamp off. The shadow on that back wall is doing my composure no favors."
+          : "Look—in the dim glow, heat-sensitive ink surfaced across the postcard. Exhibit 02 logged.",
       );
       return;
     }
 
     if (!alreadyFound) {
       setPipkinState("laughing");
-      setCustomDialogue(
-        "AHA! Warm golden light revealed hidden ink on the postcard! Clue #2 logged in your notebook!",
+      triggerDialogue(
+        "The warm filament revealed cipher ink on the postcard. Exhibit 02 logged in the dossier.",
       );
     } else {
       setPipkinState("success");
-      setCustomDialogue("Much brighter! Now I can actually read my stamp ledger.");
+      triggerDialogue("Amber light restored. The ledger columns are readable again.");
     }
   }
 
   function handleInspectWindow() {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     focusCamera("window");
     playComedicBoingSound(muted);
@@ -356,14 +522,15 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     discoverClue("stamp");
 
     setPipkinState(alreadyFound ? "laughing" : "excited");
-    setCustomDialogue(
+    triggerDialogue(
       alreadyFound
-        ? "That carrier pigeon is back for a second lap! Still refuses to sign receipts."
-        : "WHOA! A winged envelope just bonked the window and dropped Clue #3—an official parcel stamp!",
+        ? "Courier pigeon completed another unscheduled flyby. Still won't sign a manifest."
+        : "An express-wing envelope just tapped the glass and left Exhibit 03 on the sill—an official route stamp.",
     );
   }
 
   function handleRingBell() {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     setShowTip(false);
     const now = Date.now();
@@ -379,33 +546,34 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
 
     if (burst === 1) {
       setPipkinState("welcome");
-      setCustomDialogue(
-        "Present and accounted for! Have you checked the desk ticket, lamp, and round window?",
+      triggerDialogue(
+        "At the desk. Have you inspected the magnifier slip, banker's lamp, and window sill yet?",
       );
     } else if (burst === 2) {
       setPipkinState("suspicion");
-      setCustomDialogue(
-        "Yes, hello again—I am literally standing three feet away!",
+      triggerDialogue(
+        "Yes, acknowledged. I am still standing three feet from the brass bell.",
       );
     } else {
       setPipkinState("annoyance");
-      setCustomDialogue(
-        "STOP RINGING THAT! My ears are plush, not brass! Let's solve this impossible parcel!",
+      triggerDialogue(
+        "Kindly spare the brass bell. It chimes louder than this case deserves.",
       );
     }
 
     stateTimerRef.current = setTimeout(() => {
-      setCustomDialogue(null);
+      triggerDialogue(null);
       setPipkinState(caseSolved ? "celebration" : "idle");
     }, 3400);
   }
 
   function handlePipkinInteract() {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     focusCamera("pipkin");
     setPipkinState("laughing");
-    setCustomDialogue(
-      "Hehe! That tickles! Keep investigating or pick an answer below!",
+    triggerDialogue(
+      "Inspector Pipkin, Senior Night Clerk. Pick an angle below or inspect the room.",
     );
     if (!activePrompt && !caseSolved) {
       setActivePrompt(
@@ -420,7 +588,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     clearStateTimers();
     setShowTip(false);
     setPipkinState(option.pipkinReaction);
-    setCustomDialogue(option.pipkinReply);
+    triggerDialogue(option.pipkinReply);
     setActivePrompt(null);
 
     if (option.parcelWobble) {
@@ -436,19 +604,21 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
         : MYSTERY_DIALOGUE_PROMPTS.contents;
     setActivePrompt(nextPrompt);
     setPipkinState("thinking");
-    setCustomDialogue(nextPrompt.question);
+    triggerDialogue(nextPrompt.question);
   }
 
   function handleManualPipkinState(nextState: PipkinAnimationState) {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
-    setCustomDialogue(null);
+    triggerDialogue(null);
     setPipkinState(nextState);
   }
 
   function handleRevisitClue(clue: MysteryClue) {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     setPipkinState("thinking");
-    setCustomDialogue(`Clue #${clue.number} (${clue.title}): ${clue.summary}`);
+    triggerDialogue(`Exhibit #${clue.number} (${clue.title}): ${clue.summary}`);
     focusCamera(
       clue.id === "ticket"
         ? "desk"
@@ -459,77 +629,100 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
   }
 
   function handleSelectSortingOption(option: SortingOption) {
+    if (introActive || isAnticipating) return;
     clearStateTimers();
     setPipkinState(option.pipkinReaction);
-    setCustomDialogue(option.pipkinFeedback);
 
     if (!option.isCorrect) {
       playComedicBoingSound(muted);
+      triggerDialogue(option.pipkinFeedback);
       setWrongChoiceMessage(`${option.feedbackTitle} ${option.pipkinFeedback}`);
       return;
     }
 
     setWrongChoiceMessage(null);
-    setCaseSolved(true);
     setSelectedParcel(null);
-    playCelebrationFanfare(muted);
-    focusCamera("overview");
-    showTimedBanner(`Case Solved! "${generatedParcel.title}" Unsealed!`);
+    setIsAnticipating(true);
+    setPipkinState("thinking");
+    triggerDialogue("Steady now—breaking the brass wax seal…");
+    focusCamera("final-closeup");
+
+    stateTimerRef.current = setTimeout(() => {
+      setIsAnticipating(false);
+      setCaseSolved(true);
+      setPipkinState("celebration");
+      triggerDialogue(option.pipkinFeedback);
+      playCelebrationFanfare(mutedRef.current);
+      showTimedBanner(`Case Closed · "${generatedParcel.title}" Unsealed`);
+    }, 1150);
   }
 
   function handleRestartCase() {
+    clearIntroTimers();
     clearStateTimers();
     setSelectedParcel(null);
     setDiscoveredClues([]);
     setWrongChoiceMessage(null);
+    setIsAnticipating(false);
     setCaseSolved(false);
     setLampOn(true);
     setBellCount(0);
     setShowTip(true);
     setClueBanner(null);
-    setCrashNonce((n) => n + 1);
-    playCrashThudSound(muted);
-    focusCamera("overview");
-    runOpeningSequence();
+    startOpeningSequence();
   }
 
   function handleRecoveryNavigate() {
     clearStateTimers();
-    setCustomDialogue(generatedParcel.pipkinRecoveryMessage);
+    triggerDialogue(generatedParcel.pipkinRecoveryMessage);
     setPipkinState("celebration");
   }
 
   function handleResetCamera() {
+    if (introActive) return;
     setResetSignal((count) => count + 1);
   }
 
   const objectiveText = caseSolved
-    ? "Case Solved! Parcel unsealed!"
-    : discoveredClues.length === 3
-      ? "All 3 clues found! Sort the parcel below!"
-      : `Find 3 clues (${discoveredClues.length}/3) · Desk, Lamp & Window`;
+    ? "Case Closed · Parcel unsealed"
+    : isAnticipating
+      ? "Unsealing brass parcel…"
+      : discoveredClues.length === 3
+        ? "All 3 exhibits logged · Final filing below"
+        : `Evidence ${discoveredClues.length}/3 · Desk, Lamp & Window`;
+
+  const introCaption =
+    introPhase === "closeup" || introPhase === "push"
+      ? "Chambers Street Station · 11:42 PM · Counter Empty"
+      : introPhase === "impact" || introPhase === "settle"
+        ? "Unscheduled arrival detected on Intake Counter…"
+        : introPhase === "pipkin-react"
+          ? "Inspector Pipkin assesses the situation…"
+          : introPhase === "label-focus"
+            ? `Parcel Tag: "${IMPOSSIBLE_PARCEL_LABEL}"`
+            : "";
 
   return (
-    <div className="space-y-3.5 sm:space-y-4">
+    <div className="space-y-4">
       {webglSupported === false ? (
         <WebGLFallback reason="Your browser or device does not currently have WebGL enabled for the interactive 3D office." />
       ) : (
         <section
           aria-label="Interactive 3D Lost and Found Office"
-          className="relative h-[350px] w-full overflow-hidden rounded-3xl border-2 border-brown/15 bg-parchment shadow-[0_24px_56px_-26px_rgba(92,64,51,0.34)] sm:h-[500px] lg:h-[560px]"
+          className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-gold/30 bg-cream shadow-[0_28px_72px_-24px_rgba(0,0,0,0.88)] sm:h-[510px] lg:h-[570px]"
         >
           {!sceneReady && (
             <div
               role="status"
               aria-live="polite"
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-gold-soft/75 via-parchment to-cream px-4 text-center text-brown"
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-[#2b1e18] via-parchment to-[#140d0a] px-4 text-center text-brown"
             >
               <Loader2
-                className="h-7 w-7 animate-spin text-berry"
+                className="h-7 w-7 animate-spin text-gold"
                 aria-hidden="true"
               />
-              <p className="font-display text-base font-medium sm:text-lg">
-                Unlocking the Lost &amp; Found Office…
+              <p className="font-display text-base font-medium tracking-wide sm:text-lg">
+                Lighting the Archive Chamber…
               </p>
             </div>
           )}
@@ -556,13 +749,16 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
                 gl={{
                   antialias: true,
                   toneMapping: THREE.ACESFilmicToneMapping,
-                  toneMappingExposure: 1.04,
+                  toneMappingExposure: 1.02,
                 }}
                 onCreated={() => setSceneReady(true)}
                 onPointerMissed={handlePutParcelBack}
               >
                 <Suspense fallback={null}>
-                  <AtmosphereEffects />
+                  <AtmosphereEffects
+                    impactBurstNonce={impactNonce}
+                    caseSolved={caseSolved}
+                  />
                   <RoomShell />
                   <RoundWindow
                     clueDiscovered={discoveredClues.includes("stamp")}
@@ -577,6 +773,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
                   <ReceptionCounter
                     lampOn={lampOn}
                     muted={muted}
+                    impactNonce={impactNonce}
                     ticketDiscovered={discoveredClues.includes("ticket")}
                     postcardDiscovered={discoveredClues.includes("postcard")}
                     onToggleLamp={handleToggleLamp}
@@ -584,38 +781,43 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
                     onInspectDesk={handleInspectDesk}
                   />
 
-                  {/* Arrival Cushion & URL-Aware Impossible Parcel */}
+                  {/* Brass & Burgundy Arrival Cushion + URL-Aware Impossible Parcel */}
                   <group position={[-0.55, 1.04, -0.02]}>
                     <mesh position={[0, 0.014, 0]} castShadow receiveShadow>
                       <cylinderGeometry args={[0.25, 0.27, 0.028, 28]} />
                       <meshStandardMaterial
-                        color="#D8A24A"
-                        metalness={0.72}
-                        roughness={0.3}
+                        color="#CFA15A"
+                        metalness={0.78}
+                        roughness={0.28}
                       />
                     </mesh>
                     <mesh position={[0, 0.028, 0]} receiveShadow>
                       <cylinderGeometry args={[0.22, 0.22, 0.012, 28]} />
-                      <meshStandardMaterial color="#A34063" roughness={0.85} />
+                      <meshStandardMaterial color="#6D2239" roughness={0.85} />
                     </mesh>
                   </group>
 
-                  <ParcelItem
-                    parcel={generatedParcel}
-                    isFeatured
-                    isSelected={selectedParcel?.id === generatedParcel.id}
-                    crashNonce={crashNonce}
-                    wobbleNonce={wobbleNonce}
-                    isOpened={caseSolved}
-                    onSelect={handleSelectParcel}
-                  />
+                  {featuredParcelVisible && (
+                    <ParcelItem
+                      parcel={generatedParcel}
+                      isFeatured
+                      isSelected={selectedParcel?.id === generatedParcel.id}
+                      crashNonce={crashNonce}
+                      wobbleNonce={wobbleNonce}
+                      isAnticipating={isAnticipating}
+                      isOpened={caseSolved}
+                      onSelect={handleSelectParcel}
+                    />
+                  )}
 
                   <ConfettiBurst active={caseSolved} />
 
                   <Pipkin3D
                     animationState={pipkinState}
-                    position={[1.74, 0, 0.16]}
-                    rotationY={-0.34}
+                    focusPreset={focusPreset}
+                    isSpeaking={isSpeaking}
+                    position={[1.56, 0, 0.24]}
+                    rotationY={-0.36}
                     onInteract={handlePipkinInteract}
                   />
 
@@ -623,49 +825,58 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
                     position={[-2.62, 0, 1.38]}
                     scale={1.32}
                     style="broadleaf"
-                    potColor="#C96D53"
+                    potColor="#8F4C39"
                     rotationY={0.4}
                   />
                   <PottedPlant
                     position={[-3.06, 1.28, -0.35]}
                     scale={0.68}
                     style="fern"
-                    potColor="#F2DFC8"
+                    potColor="#CFA986"
                     rotationY={0.9}
                   />
                   <PottedPlant
                     position={[2.56, 0, -1.96]}
                     scale={1.22}
                     style="fern"
-                    potColor="#A34063"
+                    potColor="#6D2239"
                     rotationY={-0.6}
                   />
                   <PottedPlant
                     position={[1.45, 2.83, -2.18]}
                     scale={0.55}
                     style="succulent"
-                    potColor="#D48B6A"
+                    potColor="#996144"
                   />
 
                   <CameraRig
                     resetSignal={resetSignal}
                     focusPreset={focusPreset}
                     focusNonce={focusNonce}
+                    introActive={introActive}
+                    snapImmediate={snapImmediate}
                   />
                 </Suspense>
               </Canvas>
             </SceneErrorBoundary>
           )}
 
-          {/* Top HUD Bar: Live Objective + Sound & Camera Controls */}
+          {/* Top HUD Bar */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2.5 sm:p-4">
-            <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-full border border-brown/15 bg-cream/95 px-3 py-1 text-[11px] font-medium text-brown shadow-xs backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
-              <Sparkles
-                className="h-3.5 w-3.5 shrink-0 text-berry"
-                aria-hidden="true"
-              />
-              <span className="truncate">{objectiveText}</span>
-            </div>
+            {!introActive ? (
+              <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-gold/30 bg-[#1a110e]/90 px-3 py-1.5 text-[11px] font-medium text-brown shadow-md backdrop-blur-md sm:gap-2 sm:px-3.5 sm:text-xs">
+                <Sparkles
+                  className="h-3.5 w-3.5 shrink-0 text-gold"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{objectiveText}</span>
+              </div>
+            ) : (
+              <div className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-gold/30 bg-[#140d0a]/88 px-3 py-1.5 text-[11px] font-medium tracking-wide text-brown/90 shadow-md backdrop-blur-md sm:text-xs">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
+                <span>{introCaption}</span>
+              </div>
+            )}
 
             <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
               <button
@@ -673,80 +884,94 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
                 onClick={() => setMuted((m) => !m)}
                 aria-pressed={muted}
                 aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
-                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-brown/20 bg-cream/95 px-2.5 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm transition-all hover:border-berry/40 hover:bg-parchment active:scale-95 sm:px-3 sm:py-1.5"
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-lg border border-gold/30 bg-[#1a110e]/90 px-2.5 py-1 text-xs font-medium text-brown shadow-md backdrop-blur-md transition-all hover:border-gold/60 hover:bg-[#2b1e18] active:scale-95 sm:px-3 sm:py-1.5"
               >
                 {muted ? (
-                  <VolumeX className="h-3.5 w-3.5 text-brown-muted" aria-hidden="true" />
+                  <VolumeX
+                    className="h-3.5 w-3.5 text-brown-muted"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Volume2 className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+                  <Volume2 className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                 )}
                 <span className="hidden sm:inline">
                   {muted ? "Sound Off" : "Sound On"}
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleResetCamera}
-                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-brown/20 bg-cream/95 px-2.5 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm transition-all hover:border-berry/40 hover:bg-parchment active:scale-95 sm:px-3.5 sm:py-1.5"
-              >
-                <RotateCcw
-                  className="h-3.5 w-3.5 text-berry"
-                  aria-hidden="true"
-                />
-                <span className="hidden sm:inline">Reset Camera</span>
-                <span className="sm:hidden">Reset</span>
-              </button>
+              {introActive ? (
+                <button
+                  type="button"
+                  onClick={finishIntroImmediate}
+                  className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-gold/55 bg-[#2a1c17]/95 px-3 py-1 text-xs font-semibold text-gold shadow-md backdrop-blur-md transition-all hover:bg-[#3a2720] active:scale-95 sm:px-3.5 sm:py-1.5"
+                >
+                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Skip Intro</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResetCamera}
+                  className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-gold/30 bg-[#1a110e]/90 px-2.5 py-1 text-xs font-medium text-brown shadow-md backdrop-blur-md transition-all hover:border-gold/60 hover:bg-[#2b1e18] active:scale-95 sm:px-3.5 sm:py-1.5"
+                >
+                  <RotateCcw
+                    className="h-3.5 w-3.5 text-gold"
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline">Reset View</span>
+                  <span className="sm:hidden">Reset</span>
+                </button>
+              )}
             </div>
           </div>
 
           {/* Clue Discovery Toast */}
-          {clueBanner && (
+          {clueBanner && !introActive && (
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               role="status"
-              className="pointer-events-none absolute top-13 left-1/2 z-10 -translate-x-1/2 rounded-full border-2 border-gold bg-cream/96 px-4 py-1.5 text-xs font-semibold text-brown shadow-md whitespace-nowrap"
+              className="pointer-events-none absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-gold/60 bg-[#1a110e]/95 px-4 py-1.5 text-xs font-semibold tracking-wide text-gold shadow-lg backdrop-blur-md whitespace-nowrap"
             >
-              ✨ {clueBanner}
+              {clueBanner}
             </motion.div>
           )}
 
           {/* First-Time Visitor Quick Guide or Bell/Lamp Status */}
-          {!selectedParcel && (showTip || bellCount > 0 || !lampOn) && (
+          {!introActive && !selectedParcel && (showTip || bellCount > 0 || !lampOn) && (
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2 sm:bottom-4 sm:left-4">
               {showTip && (
-                <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-[11px] font-medium text-brown shadow-xs backdrop-blur-sm">
+                <div className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-gold/25 bg-[#1a110e]/90 px-3 py-1.5 text-[11px] font-medium text-brown/90 shadow-md backdrop-blur-md">
                   <span>
-                    Tap the glowing beacons (desk, lamp, window), shelves, or
-                    bell!
+                    Inspect the lit markers on the desk, banker&apos;s lamp, and
+                    round window—or tap the shelves and brass bell.
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowTip(false)}
                     aria-label="Dismiss hint"
-                    className="cursor-pointer rounded-full p-0.5 text-brown-muted hover:text-berry"
+                    className="cursor-pointer rounded p-0.5 text-brown-muted hover:text-gold"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </div>
               )}
               {bellCount > 0 && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm">
-                  <Bell className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-gold/25 bg-[#1a110e]/90 px-3 py-1.5 text-xs font-medium text-brown shadow-md backdrop-blur-md">
+                  <Bell className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                   <span>Bell rung ({bellCount})</span>
                 </div>
               )}
               {!lampOn && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown-muted shadow-xs backdrop-blur-sm">
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-gold/25 bg-[#1a110e]/90 px-3 py-1.5 text-xs font-medium text-brown-muted shadow-md backdrop-blur-md">
                   <LampDesk
-                    className="h-3.5 w-3.5 text-brown"
+                    className="h-3.5 w-3.5 text-gold"
                     aria-hidden="true"
                   />
                   <span>
                     {discoveredClues.includes("postcard")
                       ? "Banker's lamp dimmed"
-                      : "Lamp off (toggle on for clue!)"}
+                      : "Lamp dimmed — switch on for cipher"}
                   </span>
                 </div>
               )}
@@ -754,7 +979,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
           )}
 
           {/* Desktop Floating Inspection Card */}
-          {selectedParcel && (
+          {!introActive && selectedParcel && (
             <div className="hidden sm:block">
               <ParcelInspectionCard
                 parcel={selectedParcel}
@@ -768,7 +993,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
       )}
 
       {/* Mobile Inline Inspection Card */}
-      {selectedParcel && (
+      {!introActive && selectedParcel && (
         <div className="sm:hidden">
           <ParcelInspectionCard
             parcel={selectedParcel}
@@ -780,33 +1005,40 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
         </div>
       )}
 
-      {/* Pipkin Dialogue & Interactive Choices */}
-      <PipkinDialogue
-        state={pipkinState}
-        customLine={customDialogue}
-        generatedParcel={generatedParcel}
-        activePrompt={activePrompt}
-        onChooseOption={handleChooseDialogueOption}
-        onSelectState={handleManualPipkinState}
-      />
+      {/* Mystery Controls Fade In Cleanly After Opening Sequence */}
+      <div
+        className={`space-y-4 transition-opacity duration-700 ${
+          introActive
+            ? "pointer-events-none opacity-25 select-none"
+            : "opacity-100"
+        }`}
+      >
+        <PipkinDialogue
+          state={pipkinState}
+          customLine={customDialogue}
+          generatedParcel={generatedParcel}
+          activePrompt={activePrompt}
+          onChooseOption={handleChooseDialogueOption}
+          onSelectState={handleManualPipkinState}
+        />
 
-      {/* Interactive Case Notebook, Clue Tracker, Final Sorting & Completion */}
-      <CaseNotebook
-        parcel={generatedParcel}
-        clues={clues}
-        discoveredClues={discoveredClues}
-        sortingOptions={sortingChallenge.options}
-        sortingPrompt={sortingChallenge.prompt}
-        revealedContents={sortingChallenge.revealedContents}
-        wrongChoiceMessage={wrongChoiceMessage}
-        caseSolved={caseSolved}
-        onFocusHotspot={focusCamera}
-        onRevisitClue={handleRevisitClue}
-        onSelectSortingOption={handleSelectSortingOption}
-        onOpenDialoguePrompt={handleOpenDialoguePrompt}
-        onRestartCase={handleRestartCase}
-        onRecoverNavigate={handleRecoveryNavigate}
-      />
+        <CaseNotebook
+          parcel={generatedParcel}
+          clues={clues}
+          discoveredClues={discoveredClues}
+          sortingOptions={sortingChallenge.options}
+          sortingPrompt={sortingChallenge.prompt}
+          revealedContents={sortingChallenge.revealedContents}
+          wrongChoiceMessage={wrongChoiceMessage}
+          caseSolved={caseSolved}
+          onFocusHotspot={(preset) => focusCamera(preset)}
+          onRevisitClue={handleRevisitClue}
+          onSelectSortingOption={handleSelectSortingOption}
+          onOpenDialoguePrompt={handleOpenDialoguePrompt}
+          onRestartCase={handleRestartCase}
+          onRecoverNavigate={handleRecoveryNavigate}
+        />
+      </div>
     </div>
   );
 }
@@ -842,13 +1074,13 @@ function ParcelInspectionCard({
       aria-label="Selected parcel details"
       className={
         inline || mobileInline
-          ? "rounded-2xl border-2 border-brown/20 bg-cream/95 p-4 shadow-md"
-          : "absolute bottom-3 left-3 z-10 max-h-[82%] w-[355px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl border-2 border-brown/20 bg-cream/96 p-3.5 shadow-[0_18px_40px_-16px_rgba(92,64,51,0.4)] backdrop-blur-md"
+          ? "rounded-xl border border-gold/35 bg-[#1b120f]/95 p-4 shadow-xl"
+          : "absolute bottom-3 left-3 z-10 max-h-[82%] w-[360px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-gold/35 bg-[#1b120f]/94 p-4 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.82)] backdrop-blur-md"
       }
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold tracking-wider text-berry uppercase">
+          <p className="text-[10px] font-semibold tracking-[0.14em] text-gold uppercase">
             {parcel.catalogCode} ·{" "}
             {generated ? parcel.objectType : parcel.cubbyLabel} ·{" "}
             {parcel.weightLabel}
@@ -858,8 +1090,8 @@ function ParcelInspectionCard({
           </h3>
           {generated && (
             <p className="mt-0.5 text-xs text-brown-muted">
-              Missing URL:{" "}
-              <code className="rounded bg-parchment px-1.5 py-0.5 font-mono text-[11px] text-berry">
+              Unresolved Path:{" "}
+              <code className="rounded border border-gold/20 bg-cream px-1.5 py-0.5 font-mono text-[11px] text-gold">
                 {parcel.originalPath}
               </code>
             </p>
@@ -870,7 +1102,7 @@ function ParcelInspectionCard({
             type="button"
             onClick={onClose}
             aria-label="Put parcel back"
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-brown/15 bg-parchment text-brown transition-all hover:bg-berry hover:text-cream active:scale-95"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gold/25 bg-cream text-brown transition-all hover:border-gold/60 hover:bg-berry hover:text-brown active:scale-95"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -878,42 +1110,42 @@ function ParcelInspectionCard({
       </div>
 
       {generated ? (
-        <div className="mt-2 space-y-2 text-xs leading-relaxed text-brown-muted sm:text-[13px]">
-          <p className="rounded-xl border border-berry/20 bg-berry/8 px-3 py-1.5 text-[11px] font-semibold text-berry">
-            Label: &ldquo;{IMPOSSIBLE_PARCEL_LABEL}&rdquo;
+        <div className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-brown-muted sm:text-[13px]">
+          <p className="rounded-lg border border-berry/45 bg-berry/15 px-3 py-1.5 text-[11px] font-semibold text-brown">
+            TAG: &ldquo;{IMPOSSIBLE_PARCEL_LABEL}&rdquo;
           </p>
           <p>{parcel.backstory}</p>
-          <p className="rounded-xl border border-brown/10 bg-parchment/75 px-3 py-2 text-xs text-brown">
-            <span className="font-semibold text-berry">
-              Mystery Progress ({cluesFoundCount}/3 Clues):{" "}
+          <p className="rounded-lg border border-gold/20 bg-cream/70 px-3 py-2 text-xs text-brown">
+            <span className="font-semibold text-gold">
+              Case Progress ({cluesFoundCount}/3 Exhibits):{" "}
             </span>
             {cluesFoundCount < 3
-              ? "Explore the desk ticket, banker's lamp, and round window to unlock the sorting chute!"
-              : "All 3 clues discovered! Sort this parcel in Case File #404 below!"}
+              ? "Examine the desk slip, banker's lamp, and window sill to unlock final filing."
+              : "All three exhibits logged. Complete final filing in Dossier #404 below."}
           </p>
 
           <div
-            className={`rounded-xl border p-2.5 ${
+            className={`rounded-lg border p-3 ${
               parcel.recovery.hasMatch
-                ? "border-sage/80 bg-sage-soft/55"
-                : "border-brown/15 bg-gold-soft/35"
+                ? "border-sage/45 bg-sage-soft/55"
+                : "border-gold/25 bg-gold-soft/20"
             }`}
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold text-brown">
-              <Compass className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-              <span>Where might this belong?</span>
+              <Compass className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+              <span>Verified Destinations</span>
             </div>
 
             {parcel.recovery.hasMatch && topSuggestion ? (
-              <div className="mt-1.5 space-y-2">
+              <div className="mt-2 space-y-2">
                 {parcel.recovery.suggestions.map((suggestion) => (
                   <div
                     key={suggestion.path}
-                    className="rounded-lg border border-brown/10 bg-cream/95 px-2.5 py-1.5 text-xs text-brown"
+                    className="rounded-lg border border-gold/20 bg-cream/90 px-2.5 py-2 text-xs text-brown"
                   >
                     <div className="flex items-center justify-between gap-2 font-medium">
                       <span>{suggestion.label}</span>
-                      <code className="font-mono text-[11px] text-berry">
+                      <code className="font-mono text-[11px] text-gold">
                         {suggestion.path}
                       </code>
                     </div>
@@ -927,60 +1159,60 @@ function ParcelInspectionCard({
                   <Link
                     href={topSuggestion.path}
                     onClick={onRecoverNavigate}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-berry px-3.5 py-1.5 text-xs font-medium text-cream shadow-xs transition-all hover:bg-berry-hover active:scale-95"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-berry px-3.5 py-1.5 text-xs font-medium text-brown shadow-xs transition-all hover:bg-berry-hover active:scale-95"
                   >
-                    <span>Recover this page</span>
+                    <span>Open Verified Route</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                   <Link
                     href="/"
                     onClick={onRecoverNavigate}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-brown/20 bg-cream px-3.5 py-1.5 text-xs font-medium text-brown transition-all hover:bg-parchment active:scale-95"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-gold/25 bg-cream px-3.5 py-1.5 text-xs font-medium text-brown transition-all hover:border-gold/50 hover:bg-parchment active:scale-95"
                   >
-                    <Home className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Return to Home</span>
+                    <Home className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                    <span>Front Desk</span>
                   </Link>
                 </div>
               </div>
             ) : (
-              <div className="mt-1.5 space-y-2">
+              <div className="mt-2 space-y-2">
                 <p className="text-xs text-brown-muted">
                   {parcel.recovery.fallbackMessage}
                 </p>
                 <Link
                   href={parcel.recovery.homeRoute.path}
                   onClick={onRecoverNavigate}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-berry px-3.5 py-1.5 text-xs font-medium text-cream shadow-xs transition-all hover:bg-berry-hover active:scale-95"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-berry px-3.5 py-1.5 text-xs font-medium text-brown shadow-xs transition-all hover:bg-berry-hover active:scale-95"
                 >
                   <Home className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Return to Home</span>
+                  <span>Return to Front Desk</span>
                 </Link>
               </div>
             )}
           </div>
         </div>
       ) : (
-        <div className="mt-1.5 space-y-2 text-sm leading-relaxed text-brown-muted">
+        <div className="mt-2 space-y-2 text-sm leading-relaxed text-brown-muted">
           <p>{parcel.clue}</p>
           {shelfHumor && (
-            <p className="rounded-xl border border-gold/60 bg-gold-soft/45 px-3 py-1.5 text-xs font-medium text-brown">
-              ✨ {shelfHumor.surpriseTag}
+            <p className="rounded-lg border border-gold/30 bg-gold-soft/25 px-3 py-1.5 text-xs font-medium text-brown">
+              Note: {shelfHumor.surpriseTag}
             </p>
           )}
         </div>
       )}
 
       {!inline && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-brown/10 pt-2 text-xs text-brown-muted">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-gold/20 pt-2.5 text-xs text-brown-muted">
           <span>
             {generated
-              ? "Explore hotspots to solve the mystery"
-              : "Shelf curio · Click another parcel to compare"}
+              ? "Inspect exhibits to close Case #404"
+              : "Shelf exhibit · Select another to compare"}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-berry transition-colors hover:bg-parchment hover:underline active:scale-95"
+            className="cursor-pointer rounded px-2 py-0.5 font-medium text-gold transition-colors hover:bg-cream hover:underline active:scale-95"
           >
             Put Back
           </button>

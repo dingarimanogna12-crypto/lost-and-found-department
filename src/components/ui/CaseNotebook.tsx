@@ -4,16 +4,14 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
-  BookOpenCheck,
-  CheckCircle2,
+  Check,
   Compass,
   Eye,
-  HelpCircle,
+  FileText,
   Home,
   Lock,
-  PartyPopper,
+  MessageSquare,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { IMPOSSIBLE_PARCEL_LABEL } from "@/lib/mysteryData";
 import type {
@@ -48,8 +46,8 @@ const CLUE_TO_PRESET: Record<ClueId, CameraFocusPreset> = {
 };
 
 /**
- * Interactive Case Notebook tracking the 3-clue investigation, clue revisiting,
- * final parcel sorting challenge, and celebratory case-completed screen.
+ * Archival investigation dossier displaying clue progression, hotspot camera
+ * cues, final sorting resolution, and case completion details.
  */
 export function CaseNotebook({
   parcel,
@@ -72,29 +70,27 @@ export function CaseNotebook({
   return (
     <section
       aria-label="Case Notebook and Mystery Progression"
-      className="space-y-4 rounded-3xl border-2 border-brown/15 bg-parchment/55 p-4 shadow-[0_16px_40px_-24px_rgba(92,64,51,0.3)] sm:p-6"
+      className="space-y-4 rounded-xl border border-gold/30 bg-parchment/90 p-4 shadow-[0_18px_40px_-22px_rgba(0,0,0,0.8)] backdrop-blur-md sm:p-6"
     >
-      {/* Header & Objective Indicator */}
-      <div className="flex flex-col gap-3 border-b border-brown/12 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Dossier Header */}
+      <div className="flex flex-col gap-3 border-b border-gold/20 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-berry px-3 py-0.5 text-[11px] font-semibold tracking-wide text-cream uppercase">
-              <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Case File #404
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-medium tracking-[0.14em] text-gold uppercase">
+            <span className="inline-flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Archival Dossier #404
             </span>
-            <span className="rounded-full border border-brown/15 bg-cream px-2.5 py-0.5 text-xs font-medium text-brown">
-              Clues: {discoveredClues.length} / {clues.length}
+            <span className="text-gold/40">•</span>
+            <span>
+              Evidence {discoveredClues.length} of {clues.length}
             </span>
           </div>
 
-          <h2 className="font-display text-xl font-semibold text-brown sm:text-2xl">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-brown sm:text-2xl">
             The Case of the Impossible Parcel
           </h2>
-          <p className="text-xs text-brown-muted sm:text-sm">
-            Label:{" "}
-            <span className="font-semibold text-berry">
-              {IMPOSSIBLE_PARCEL_LABEL}
-            </span>
+          <p className="font-mono text-xs text-brown-muted">
+            {IMPOSSIBLE_PARCEL_LABEL}
           </p>
         </div>
 
@@ -103,61 +99,61 @@ export function CaseNotebook({
             <button
               type="button"
               onClick={onOpenDialoguePrompt}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-berry/30 bg-cream px-3.5 py-1.5 text-xs font-medium text-berry shadow-xs transition-all hover:bg-berry hover:text-cream active:scale-95"
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-gold/35 bg-cream/85 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-gold hover:bg-berry active:scale-[0.98]"
             >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Chat with Pipkin</span>
+              <MessageSquare className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+              <span>Consult Pipkin</span>
             </button>
           )}
           <button
             type="button"
             onClick={onRestartCase}
-            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-brown/20 bg-cream px-3.5 py-1.5 text-xs font-medium text-brown shadow-xs transition-all hover:border-berry/40 hover:bg-gold-soft/45 active:scale-95"
+            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-gold/25 bg-cream/70 px-3 py-1.5 text-xs font-medium text-brown-muted transition-colors hover:border-gold/50 hover:text-brown active:scale-[0.98]"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
             <span>Restart Case</span>
           </button>
         </div>
       </div>
 
-      {/* Three-Clue Grid */}
+      {/* Evidence Ledger Slots */}
       <div className="grid gap-3 md:grid-cols-3">
         {clues.map((clue) => {
           const found = discoveredClues.includes(clue.id);
           return (
             <div
               key={clue.id}
-              className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition-colors ${
+              className={`flex flex-col justify-between rounded-lg border p-3.5 transition-colors ${
                 found
-                  ? "border-sage/85 bg-cream shadow-xs"
-                  : "border-brown/12 bg-cream/65"
+                  ? "border-sage/55 bg-sage-soft/55"
+                  : "border-gold/20 bg-cream/65"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold tracking-wider text-berry uppercase">
-                    Clue #{clue.number} · {clue.sourceLabel}
+                  <span className="text-[10px] font-semibold tracking-[0.14em] text-gold uppercase">
+                    Exhibit 0{clue.number} · {clue.sourceLabel}
                   </span>
                   {found ? (
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0 text-emerald-700"
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0 text-sage"
                       aria-label="Discovered"
                     />
                   ) : (
                     <Lock
-                      className="h-3.5 w-3.5 shrink-0 text-brown-muted"
+                      className="h-3.5 w-3.5 shrink-0 text-brown-muted/70"
                       aria-label="Locked"
                     />
                   )}
                 </div>
 
                 <h3 className="mt-1 font-display text-base font-semibold text-brown">
-                  {found ? clue.title : "Undiscovered Clue"}
+                  {found ? clue.title : "Unlogged Evidence"}
                 </h3>
 
                 {found ? (
                   <div className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-brown-muted">
-                    <p className="text-brown">{clue.summary}</p>
+                    <p className="text-brown/90">{clue.summary}</p>
                     <p className="italic">{clue.funnyNote}</p>
                   </div>
                 ) : (
@@ -167,24 +163,24 @@ export function CaseNotebook({
                 )}
               </div>
 
-              <div className="mt-3 pt-2 border-t border-brown/10">
+              <div className="mt-3 border-t border-gold/15 pt-2">
                 {found ? (
                   <button
                     type="button"
                     onClick={() => onRevisitClue(clue)}
-                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-berry hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gold hover:underline"
                   >
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Revisit clue</span>
+                    <span>Inspect exhibit</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onFocusHotspot(CLUE_TO_PRESET[clue.id])}
-                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-brown hover:text-berry hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-brown-muted hover:text-gold"
                   >
-                    <Compass className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-                    <span>Focus camera here</span>
+                    <Compass className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                    <span>Pan camera to {clue.sourceLabel}</span>
                   </button>
                 )}
               </div>
@@ -193,25 +189,24 @@ export function CaseNotebook({
         })}
       </div>
 
-      {/* Final Sorting Challenge (Unlocked after 3 clues) */}
+      {/* Final Sorting Resolution */}
       {allCluesFound && !caseSolved && (
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border-2 border-gold bg-gold-soft/45 p-4 shadow-sm sm:p-5"
+          className="rounded-lg border border-gold/45 bg-gold-soft/45 p-4 sm:p-5"
         >
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-berry uppercase">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Final Challenge · Sort the Impossible Parcel</span>
-          </div>
-          <h3 className="mt-1 font-display text-lg font-semibold text-brown sm:text-xl">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-gold uppercase">
+            Final Resolution · Dispatch Sorting
+          </p>
+          <h3 className="mt-1 font-display text-lg font-semibold text-brown">
             {sortingPrompt}
           </h3>
 
           {wrongChoiceMessage && (
             <p
               role="alert"
-              className="mt-2 rounded-xl border border-berry/30 bg-cream px-3 py-2 text-xs font-medium text-berry"
+              className="mt-2.5 rounded-md border border-berry/60 bg-berry/25 px-3 py-2 text-xs text-brown"
             >
               {wrongChoiceMessage}
             </p>
@@ -223,7 +218,7 @@ export function CaseNotebook({
                 key={option.id}
                 type="button"
                 onClick={() => onSelectSortingOption(option)}
-                className="flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-brown/15 bg-cream p-3.5 text-left shadow-xs transition-all hover:border-berry hover:bg-parchment/80 active:scale-[0.98]"
+                className="flex cursor-pointer flex-col justify-between rounded-lg border border-gold/30 bg-cream/85 p-3.5 text-left transition-colors hover:border-gold hover:bg-berry/35 active:scale-[0.98]"
               >
                 <div>
                   <p className="font-display text-sm font-semibold text-brown">
@@ -233,8 +228,8 @@ export function CaseNotebook({
                     {option.subtitle}
                   </p>
                 </div>
-                <span className="mt-2.5 text-xs font-medium text-berry">
-                  Send to this chute →
+                <span className="mt-2.5 text-[11px] font-medium tracking-wide text-gold uppercase">
+                  Route Parcel →
                 </span>
               </button>
             ))}
@@ -242,30 +237,28 @@ export function CaseNotebook({
         </motion.div>
       )}
 
-      {/* Case Completed Celebration Screen */}
+      {/* Case Closed Archival Summary */}
       {caseSolved && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
+          initial={{ opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="rounded-2xl border-2 border-sage bg-sage-soft/75 p-4 shadow-sm sm:p-5"
+          className="rounded-lg border border-sage/70 bg-sage-soft/75 p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider text-berry uppercase">
-            <PartyPopper className="h-4 w-4" aria-hidden="true" />
-            <span>Case Closed · Parcel Unsealed!</span>
-          </div>
-
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-gold uppercase">
+            Case Closed · Parcel Unsealed
+          </p>
           <h3 className="mt-1 font-display text-xl font-semibold text-brown">
-            {parcel.title} Delivered!
+            {parcel.title} Cleared Customs
           </h3>
 
-          <p className="mt-1.5 rounded-xl border border-brown/12 bg-cream/95 px-3.5 py-2.5 text-sm leading-relaxed text-brown">
+          <p className="mt-2 rounded-md border border-gold/25 bg-cream/80 px-3.5 py-2.5 text-sm leading-relaxed text-brown">
             {revealedContents}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-brown-muted">
               Original missing URL:{" "}
-              <code className="rounded bg-cream px-1.5 py-0.5 font-mono text-berry">
+              <code className="rounded bg-cream/90 px-1.5 py-0.5 font-mono text-gold">
                 {parcel.originalPath}
               </code>
             </div>
@@ -275,7 +268,7 @@ export function CaseNotebook({
                 <Link
                   href={parcel.recovery.suggestions[0].path}
                   onClick={onRecoverNavigate}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-berry px-4 py-1.5 text-xs font-medium text-cream shadow-xs transition-all hover:bg-berry-hover active:scale-95"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-gold/40 bg-berry px-4 py-1.5 text-xs font-medium text-brown transition-colors hover:bg-berry-hover active:scale-[0.98]"
                 >
                   <span>Recover {parcel.recovery.suggestions[0].label}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -285,19 +278,19 @@ export function CaseNotebook({
               <Link
                 href="/"
                 onClick={onRecoverNavigate}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-brown/20 bg-cream px-4 py-1.5 text-xs font-medium text-brown transition-all hover:bg-parchment active:scale-95"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-gold/30 bg-cream/85 px-4 py-1.5 text-xs font-medium text-brown transition-colors hover:border-gold hover:bg-berry/30 active:scale-[0.98]"
               >
-                <Home className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Return to Home</span>
+                <Home className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                <span>Return to Main Hall</span>
               </Link>
 
               <button
                 type="button"
                 onClick={onRestartCase}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-berry/30 bg-cream px-4 py-1.5 text-xs font-medium text-berry transition-all hover:bg-berry hover:text-cream active:scale-95"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-gold/25 bg-cream/65 px-4 py-1.5 text-xs font-medium text-brown-muted transition-colors hover:border-gold hover:text-brown active:scale-[0.98]"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Play Again</span>
+                <RotateCcw className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                <span>Reopen Inquiry</span>
               </button>
             </div>
           </div>

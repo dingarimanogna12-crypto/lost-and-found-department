@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Generates a warm oak plank CanvasTexture for the miniature office floor.
+ * Generates a rich dark oiled-walnut plank CanvasTexture for the office floor.
  */
 export function createWoodPlankTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -10,12 +10,12 @@ export function createWoodPlankTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    ctx.fillStyle = "#B78356";
+    ctx.fillStyle = "#5A3826";
     ctx.fillRect(0, 0, 512, 512);
 
     const plankRows = 8;
     const plankHeight = 512 / plankRows;
-    const tones = ["#B57F52", "#BE895C", "#AA7448", "#C49166", "#B07A4D"];
+    const tones = ["#5B3927", "#643F2C", "#4E3020", "#694430", "#533322"];
 
     for (let row = 0; row < plankRows; row++) {
       const y = row * plankHeight;
@@ -27,8 +27,7 @@ export function createWoodPlankTexture(): THREE.CanvasTexture {
         ctx.fillStyle = tones[(row * 3 + col + 4) % tones.length];
         ctx.fillRect(x + 1, y + 1, plankWidth - 2, plankHeight - 2);
 
-        // Subtle horizontal wood grain streaks
-        ctx.strokeStyle = "rgba(92, 64, 51, 0.14)";
+        ctx.strokeStyle = "rgba(28, 16, 11, 0.28)";
         ctx.lineWidth = 1.2;
         for (let g = 0; g < 6; g++) {
           const gy = y + 8 + ((g * 9 + row * 5) % (plankHeight - 14));
@@ -45,8 +44,7 @@ export function createWoodPlankTexture(): THREE.CanvasTexture {
           ctx.stroke();
         }
 
-        // Plank seam shadow
-        ctx.strokeStyle = "rgba(74, 48, 36, 0.42)";
+        ctx.strokeStyle = "rgba(20, 11, 7, 0.58)";
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, plankWidth, plankHeight);
       }
@@ -63,7 +61,7 @@ export function createWoodPlankTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a fine walnut wood grain texture for the counter & shelves.
+ * Generates a deep dark walnut wood grain texture for the counter & shelves.
  */
 export function createWalnutTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -72,13 +70,13 @@ export function createWalnutTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    ctx.fillStyle = "#7B533D";
+    ctx.fillStyle = "#482B1E";
     ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 42; i++) {
-      const y = (i / 42) * 256;
+    for (let i = 0; i < 48; i++) {
+      const y = (i / 48) * 256;
       ctx.strokeStyle =
-        i % 3 === 0 ? "rgba(62, 38, 28, 0.18)" : "rgba(155, 108, 78, 0.14)";
+        i % 3 === 0 ? "rgba(26, 14, 9, 0.32)" : "rgba(110, 68, 46, 0.18)";
       ctx.lineWidth = 1.5 + (i % 3);
       ctx.beginPath();
       ctx.moveTo(0, y);
@@ -103,7 +101,7 @@ export function createWalnutTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a cozy storybook woven rug texture in berry, cream, and gold.
+ * Generates an heirloom burgundy, aged-brass, and antique-paper woven rug texture.
  */
 export function createWovenRugTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -112,23 +110,19 @@ export function createWovenRugTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    // Base berry field
-    ctx.fillStyle = "#9C3D5E";
+    ctx.fillStyle = "#5B1E30";
     ctx.fillRect(0, 0, 512, 384);
 
-    // Outer cream border
-    ctx.strokeStyle = "#FBE7C2";
-    ctx.lineWidth = 18;
+    ctx.strokeStyle = "#DFD1B4";
+    ctx.lineWidth = 14;
     ctx.strokeRect(24, 24, 464, 336);
 
-    // Inner gold stitch border
-    ctx.strokeStyle = "#E7A948";
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#CFA15A";
+    ctx.lineWidth = 5;
     ctx.strokeRect(46, 46, 420, 292);
 
-    // Subtle diamond weave motif in center
-    ctx.strokeStyle = "rgba(255, 248, 241, 0.22)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(223, 209, 180, 0.16)";
+    ctx.lineWidth = 2.5;
     for (let x = 80; x <= 432; x += 44) {
       for (let y = 80; y <= 304; y += 44) {
         ctx.beginPath();
@@ -141,13 +135,12 @@ export function createWovenRugTexture(): THREE.CanvasTexture {
       }
     }
 
-    // Center cream medallion
-    ctx.fillStyle = "#FFF8F1";
+    ctx.fillStyle = "#E6D8BE";
     ctx.beginPath();
     ctx.ellipse(256, 192, 68, 46, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "#5C4033";
+    ctx.strokeStyle = "#482B1E";
     ctx.lineWidth = 4;
     ctx.stroke();
   }

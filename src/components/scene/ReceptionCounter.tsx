@@ -14,6 +14,7 @@ import { HotspotBeacon } from "@/components/scene/HotspotBeacon";
 interface ReceptionCounterProps {
   lampOn: boolean;
   muted?: boolean;
+  impactNonce?: number;
   ticketDiscovered?: boolean;
   postcardDiscovered?: boolean;
   onToggleLamp: () => void;
@@ -22,13 +23,14 @@ interface ReceptionCounterProps {
 }
 
 /**
- * Central reception counter with recessed storybook paneling, engraved brass
- * plaque, interactive detective desk & magnifying glass, secret-ink postcard,
- * banker's lamp, and clickable brass bell.
+ * Central dark-walnut reception counter with impact recoil, sliding delivery
+ * ticket, sweeping magnifier, smooth-fading banker's lamp & secret-ink
+ * postcard, and swinging brass bell.
  */
 export function ReceptionCounter({
   lampOn,
   muted = false,
+  impactNonce = 0,
   ticketDiscovered = false,
   postcardDiscovered = false,
   onToggleLamp,
@@ -40,12 +42,31 @@ export function ReceptionCounter({
   const [lampHovered, setLampHovered] = useState(false);
   const [deskHovered, setDeskHovered] = useState(false);
 
+  const counterRootRef = useRef<THREE.Group>(null);
+  const impactTimerRef = useRef(0);
+  const lastImpactRef = useRef(impactNonce);
+
+  const bellAssemblyRef = useRef<THREE.Group>(null);
   const bellDomeRef = useRef<THREE.Group>(null);
   const bellPlungerRef = useRef<THREE.Mesh>(null);
   const bellRingPulseRef = useRef(0);
+
   const lampGroupRef = useRef<THREE.Group>(null);
+  const lampSwitchRef = useRef<THREE.Mesh>(null);
+  const lampLightRef = useRef<THREE.PointLight>(null);
+
   const magnifierRef = useRef<THREE.Group>(null);
   const magnifierInspectRef = useRef(0);
+  const ticketRef = useRef<THREE.Group>(null);
+  const deskLightRef = useRef<THREE.PointLight>(null);
+  const letterTrayRef = useRef<THREE.Group>(null);
+
+  useEffect(() => {
+    if (impactNonce !== lastImpactRef.current) {
+      lastImpactRef.current = impactNonce;
+      impactTimerRef.current = 1;
+    }
+  }, [impactNonce]);
 
   const plaqueTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -54,26 +75,26 @@ export function ReceptionCounter({
     const ctx = canvas.getContext("2d");
 
     if (ctx) {
-      ctx.fillStyle = "#A34063";
+      ctx.fillStyle = "#5B1E30";
       ctx.fillRect(0, 0, 512, 128);
 
-      ctx.strokeStyle = "#FBE7C2";
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#CFA15A";
+      ctx.lineWidth = 5;
       ctx.strokeRect(10, 10, 492, 108);
 
-      ctx.strokeStyle = "#E7A948";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#DFD1B4";
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(18, 18, 476, 92);
 
-      ctx.fillStyle = "#FFF8F1";
-      ctx.font = "bold 40px Georgia, serif";
+      ctx.fillStyle = "#F2E6D0";
+      ctx.font = "bold 38px Georgia, serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("LOST & FOUND", 256, 56);
+      ctx.fillText("LOST & FOUND", 256, 54);
 
-      ctx.fillStyle = "#FBE7C2";
-      ctx.font = "600 17px sans-serif";
-      ctx.fillText("PARCELS • INQUIRIES • RECOVERY", 256, 94);
+      ctx.fillStyle = "#CFA15A";
+      ctx.font = "600 15px sans-serif";
+      ctx.fillText("ARCHIVAL PARCELS • INQUIRIES", 256, 92);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -88,16 +109,16 @@ export function ReceptionCounter({
     canvas.height = 256;
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      ctx.fillStyle = "#FFF7EA";
+      ctx.fillStyle = "#EAE0C8";
       ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = "rgba(163, 64, 99, 0.25)";
+      ctx.strokeStyle = "rgba(125, 41, 67, 0.32)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(28, 16);
       ctx.lineTo(28, 240);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(92, 64, 51, 0.24)";
+      ctx.strokeStyle = "rgba(58, 38, 28, 0.34)";
       ctx.lineWidth = 2;
       for (let y = 36; y < 224; y += 22) {
         ctx.beginPath();
@@ -125,22 +146,87 @@ export function ReceptionCounter({
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
 
-    if (bellRingPulseRef.current > 0) {
-      bellRingPulseRef.current = Math.max(
-        0,
-        bellRingPulseRef.current - delta * 2.2,
-      );
-      const pulse = bellRingPulseRef.current;
-
-      if (bellDomeRef.current) {
-        bellDomeRef.current.rotation.z = Math.sin(pulse * 28) * pulse * 0.09;
+    // Physical counter & scattered papers recoil when Impossible Parcel crashes
+    if (impactTimerRef.current > 0) {
+      impactTimerRef.current = Math.max(0, impactTimerRef.current - delta * 2.1);
+      const imp = impactTimerRef.current;
+      if (counterRootRef.current) {
+        counterRootRef.current.position.y =
+          -Math.sin(imp * Math.PI * 2.5) * imp * 0.024;
+        counterRootRef.current.rotation.z = Math.sin(imp * 18) * imp * 0.008;
       }
-      if (bellPlungerRef.current) {
-        bellPlungerRef.current.position.y =
-          0.115 - Math.sin(Math.min(1, pulse * 2) * Math.PI) * 0.025;
+      if (letterTrayRef.current) {
+        letterTrayRef.current.position.y =
+          1.04 + Math.abs(Math.sin(imp * 10)) * imp * 0.05;
+        letterTrayRef.current.rotation.z = Math.sin(imp * 16) * imp * 0.08;
+      }
+    } else {
+      if (counterRootRef.current) {
+        counterRootRef.current.position.y = THREE.MathUtils.lerp(
+          counterRootRef.current.position.y,
+          0,
+          Math.min(1, delta * 12),
+        );
+        counterRootRef.current.rotation.z = THREE.MathUtils.lerp(
+          counterRootRef.current.rotation.z,
+          0,
+          Math.min(1, delta * 12),
+        );
+      }
+      if (letterTrayRef.current) {
+        letterTrayRef.current.position.y = THREE.MathUtils.lerp(
+          letterTrayRef.current.position.y,
+          1.04,
+          Math.min(1, delta * 10),
+        );
+        letterTrayRef.current.rotation.z = THREE.MathUtils.lerp(
+          letterTrayRef.current.rotation.z,
+          0,
+          Math.min(1, delta * 10),
+        );
       }
     }
 
+    // Service bell swing & recoil
+    if (bellRingPulseRef.current > 0) {
+      bellRingPulseRef.current = Math.max(
+        0,
+        bellRingPulseRef.current - delta * 2.0,
+      );
+      const pulse = bellRingPulseRef.current;
+
+      if (bellAssemblyRef.current) {
+        bellAssemblyRef.current.rotation.z = Math.sin(pulse * 22) * pulse * 0.08;
+        bellAssemblyRef.current.position.y =
+          1.04 + Math.abs(Math.sin(pulse * 12)) * pulse * 0.015;
+      }
+      if (bellDomeRef.current) {
+        bellDomeRef.current.rotation.z = Math.sin(pulse * 32) * pulse * 0.14;
+      }
+      if (bellPlungerRef.current) {
+        bellPlungerRef.current.position.y =
+          0.115 - Math.sin(Math.min(1, pulse * 2.2) * Math.PI) * 0.028;
+      }
+    }
+
+    // Smooth lamp fade & physical switch throw
+    if (lampLightRef.current) {
+      const targetIntensity = lampOn
+        ? 1.9 + Math.sin(t * 4.5) * 0.06
+        : 0;
+      lampLightRef.current.intensity = THREE.MathUtils.lerp(
+        lampLightRef.current.intensity,
+        targetIntensity,
+        Math.min(1, delta * 7),
+      );
+    }
+    if (lampSwitchRef.current) {
+      lampSwitchRef.current.rotation.z = THREE.MathUtils.lerp(
+        lampSwitchRef.current.rotation.z,
+        lampOn ? 0.35 : -0.35,
+        Math.min(1, delta * 14),
+      );
+    }
     if (lampGroupRef.current) {
       const targetScale = lampHovered ? 1.04 : 1;
       lampGroupRef.current.scale.setScalar(
@@ -152,21 +238,47 @@ export function ReceptionCounter({
       );
     }
 
+    // Delivery ticket slide-out & focused magnifier light
+    if (ticketRef.current) {
+      const targetTicketZ = ticketDiscovered ? 0.14 : 0.04;
+      const targetTicketY = ticketDiscovered ? 0.056 : 0.048;
+      ticketRef.current.position.z = THREE.MathUtils.lerp(
+        ticketRef.current.position.z,
+        targetTicketZ,
+        Math.min(1, delta * 7),
+      );
+      ticketRef.current.position.y = THREE.MathUtils.lerp(
+        ticketRef.current.position.y,
+        targetTicketY,
+        Math.min(1, delta * 7),
+      );
+    }
+
+    if (deskLightRef.current) {
+      const targetDeskLight =
+        magnifierInspectRef.current > 0 ? 1.65 : deskHovered ? 0.55 : 0;
+      deskLightRef.current.intensity = THREE.MathUtils.lerp(
+        deskLightRef.current.intensity,
+        targetDeskLight,
+        Math.min(1, delta * 8),
+      );
+    }
+
     if (magnifierRef.current) {
       if (magnifierInspectRef.current > 0) {
         magnifierInspectRef.current = Math.max(
           0,
-          magnifierInspectRef.current - delta * 0.85,
+          magnifierInspectRef.current - delta * 0.72,
         );
         const k = magnifierInspectRef.current;
         magnifierRef.current.position.set(
-          -0.06 + Math.sin(k * Math.PI * 3) * 0.11,
-          0.16 + Math.sin(k * Math.PI) * 0.06,
-          0.02 + Math.cos(k * Math.PI * 2) * 0.06,
+          -0.1 + Math.sin(k * Math.PI * 3) * 0.12,
+          0.16 + Math.sin(k * Math.PI) * 0.05,
+          0.08 + Math.cos(k * Math.PI * 2) * 0.06,
         );
         magnifierRef.current.rotation.set(-0.35, 0.25, Math.sin(k * 8) * 0.16);
       } else {
-        const hoverLift = deskHovered ? 0.09 : 0.055;
+        const hoverLift = deskHovered ? 0.095 : 0.055;
         magnifierRef.current.position.x = THREE.MathUtils.lerp(
           magnifierRef.current.position.x,
           0.16,
@@ -174,7 +286,7 @@ export function ReceptionCounter({
         );
         magnifierRef.current.position.y = THREE.MathUtils.lerp(
           magnifierRef.current.position.y,
-          hoverLift + Math.sin(t * 2) * 0.008,
+          hoverLift + Math.sin(t * 1.9) * 0.008,
           Math.min(1, delta * 8),
         );
         magnifierRef.current.position.z = THREE.MathUtils.lerp(
@@ -207,7 +319,11 @@ export function ReceptionCounter({
   }
 
   return (
-    <group name="reception-counter" position={[0, 0, -0.32]}>
+    <group
+      ref={counterRootRef}
+      name="reception-counter"
+      position={[0, 0, -0.32]}
+    >
       {/* Base Plinth */}
       <RoundedBox
         args={[2.72, 0.12, 0.88]}
@@ -217,10 +333,10 @@ export function ReceptionCounter({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#4D3226" roughness={0.72} />
+        <meshStandardMaterial color="#2C1A13" roughness={0.68} />
       </RoundedBox>
 
-      {/* Main Counter Cabinet Body */}
+      {/* Main Dark Walnut Counter Cabinet */}
       <RoundedBox
         args={[2.62, 0.84, 0.8]}
         radius={0.025}
@@ -229,10 +345,10 @@ export function ReceptionCounter({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial map={walnutTex} roughness={0.62} />
+        <meshStandardMaterial map={walnutTex} roughness={0.54} />
       </RoundedBox>
 
-      {/* Recessed Cream Front Panels */}
+      {/* Recessed Antique-Parchment & Dark Trim Front Panels */}
       {[-0.82, 0, 0.82].map((panelX) => (
         <group key={panelX} position={[panelX, 0.52, 0.405]}>
           <RoundedBox
@@ -242,16 +358,16 @@ export function ReceptionCounter({
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial color="#FFF4E6" roughness={0.8} />
+            <meshStandardMaterial color="#CBB99B" roughness={0.78} />
           </RoundedBox>
           <mesh position={[0, 0, 0.015]}>
             <boxGeometry args={[0.56, 0.5, 0.012]} />
-            <meshStandardMaterial color="#F3DFC7" roughness={0.82} />
+            <meshStandardMaterial color="#B5A182" roughness={0.82} />
           </mesh>
         </group>
       ))}
 
-      {/* Front Carved "LOST & FOUND" Plaque */}
+      {/* Front Carved Burgundy & Brass Plaque */}
       <group position={[0, 0.54, 0.432]}>
         <RoundedBox
           args={[1.08, 0.3, 0.032]}
@@ -259,7 +375,7 @@ export function ReceptionCounter({
           smoothness={3}
           castShadow
         >
-          <meshStandardMaterial color="#5C4033" roughness={0.55} />
+          <meshStandardMaterial color="#2E1B14" roughness={0.5} />
         </RoundedBox>
         <mesh position={[0, 0, 0.018]}>
           <planeGeometry args={[1.0, 0.25]} />
@@ -267,7 +383,7 @@ export function ReceptionCounter({
         </mesh>
       </group>
 
-      {/* Overhanging Rounded Walnut Countertop */}
+      {/* Overhanging Polished Walnut Countertop */}
       <RoundedBox
         args={[2.84, 0.1, 1.02]}
         radius={0.032}
@@ -276,22 +392,24 @@ export function ReceptionCounter({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial map={walnutTex} roughness={0.5} />
+        <meshStandardMaterial
+          map={walnutTex}
+          roughness={0.42}
+          metalness={0.06}
+        />
       </RoundedBox>
 
-      {/* Subtle Brass Counter Edge Trim */}
+      {/* Aged Brass Counter Edge Trim */}
       <mesh position={[0, 0.945, 0.485]}>
         <boxGeometry args={[2.76, 0.018, 0.02]} />
         <meshStandardMaterial
-          color="#D8A24A"
-          metalness={0.78}
-          roughness={0.28}
+          color="#CFA15A"
+          metalness={0.82}
+          roughness={0.26}
         />
       </mesh>
 
-      {/* --- COUNTERTOP PROPS (Countertop surface is y = 1.04) --- */}
-
-      {/* 1. Interactive Banker's Lamp + Secret-Ink Postcard (Left) */}
+      {/* 1. Interactive Banker's Lamp + Switch + Secret-Ink Postcard */}
       <group
         ref={lampGroupRef}
         position={[-0.92, 1.04, -0.08]}
@@ -311,26 +429,26 @@ export function ReceptionCounter({
         <HotspotBeacon
           position={[0.04, 0.58, 0.04]}
           visible={!postcardDiscovered}
-          color="#F5C978"
+          color="#F5BA63"
         />
 
-        {/* Secret-Ink Postcard Tucked Under the Lamp Glow */}
+        {/* Secret-Ink Postcard */}
         <group position={[0.16, 0.01, 0.16]} rotation={[0, -0.35, 0]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.18, 0.01, 0.12]} />
             <meshStandardMaterial
-              color="#FFF8F1"
-              emissive={lampOn && postcardDiscovered ? "#F5C978" : "#000000"}
-              emissiveIntensity={lampOn && postcardDiscovered ? 0.55 : 0}
+              color="#E7DAC1"
+              emissive={postcardDiscovered ? "#F5BA63" : "#000000"}
+              emissiveIntensity={postcardDiscovered ? 0.55 : 0}
               roughness={0.8}
             />
           </mesh>
           <mesh position={[0, 0.007, 0]}>
             <boxGeometry args={[0.14, 0.004, 0.075]} />
             <meshStandardMaterial
-              color={lampOn ? "#E7A948" : "#DEC7AE"}
-              emissive={lampOn ? "#F5C978" : "#000000"}
-              emissiveIntensity={lampOn ? 0.65 : 0}
+              color={postcardDiscovered ? "#F5BA63" : "#B8A586"}
+              emissive={postcardDiscovered ? "#F5BA63" : "#000000"}
+              emissiveIntensity={postcardDiscovered ? 0.85 : 0}
             />
           </mesh>
         </group>
@@ -338,32 +456,45 @@ export function ReceptionCounter({
         <mesh position={[0, 0.02, 0]} castShadow>
           <cylinderGeometry args={[0.13, 0.15, 0.04, 24]} />
           <meshStandardMaterial
-            color="#D8A24A"
-            metalness={0.8}
+            color="#CFA15A"
+            metalness={0.82}
             roughness={0.26}
+          />
+        </mesh>
+        {/* Physical Toggle Switch Lever on Lamp Base */}
+        <mesh
+          ref={lampSwitchRef}
+          position={[0.09, 0.048, 0.06]}
+          rotation={[0, 0, 0.35]}
+        >
+          <cylinderGeometry args={[0.008, 0.01, 0.04, 10]} />
+          <meshStandardMaterial
+            color="#F2E6D0"
+            metalness={0.7}
+            roughness={0.25}
           />
         </mesh>
         <mesh position={[0, 0.055, 0]} castShadow>
           <cylinderGeometry args={[0.07, 0.11, 0.035, 20]} />
           <meshStandardMaterial
-            color="#C99038"
-            metalness={0.8}
+            color="#B88940"
+            metalness={0.82}
             roughness={0.28}
           />
         </mesh>
         <mesh position={[-0.02, 0.24, 0]} rotation={[0, 0, 0.1]} castShadow>
           <cylinderGeometry args={[0.018, 0.022, 0.36, 14]} />
           <meshStandardMaterial
-            color="#D8A24A"
-            metalness={0.8}
+            color="#CFA15A"
+            metalness={0.82}
             roughness={0.26}
           />
         </mesh>
         <mesh position={[0.04, 0.4, 0]} rotation={[0, 0, -0.75]} castShadow>
           <cylinderGeometry args={[0.016, 0.016, 0.16, 12]} />
           <meshStandardMaterial
-            color="#D8A24A"
-            metalness={0.8}
+            color="#CFA15A"
+            metalness={0.82}
             roughness={0.26}
           />
         </mesh>
@@ -372,9 +503,9 @@ export function ReceptionCounter({
           <mesh castShadow>
             <cylinderGeometry args={[0.08, 0.17, 0.15, 20]} />
             <meshStandardMaterial
-              color={lampOn ? "#F0AE4A" : "#9E7843"}
+              color={lampOn ? "#D99A43" : "#6D5234"}
               emissive={lampOn ? "#FFBA52" : "#000000"}
-              emissiveIntensity={lampOn ? 0.6 : 0}
+              emissiveIntensity={lampOn ? 0.65 : 0}
               roughness={0.32}
             />
           </mesh>
@@ -382,19 +513,18 @@ export function ReceptionCounter({
             <sphereGeometry args={[0.045, 14, 14]} />
             <meshStandardMaterial
               color="#FFF6D6"
-              emissive={lampOn ? "#FFD580" : "#3A2B1C"}
-              emissiveIntensity={lampOn ? 1.85 : 0}
+              emissive={lampOn ? "#FFD580" : "#2D2116"}
+              emissiveIntensity={lampOn ? 1.9 : 0}
             />
           </mesh>
-          {lampOn && (
-            <pointLight
-              position={[0, -0.08, 0.04]}
-              intensity={1.7}
-              distance={3.8}
-              decay={1.8}
-              color="#FFD185"
-            />
-          )}
+          <pointLight
+            ref={lampLightRef}
+            position={[0, -0.08, 0.04]}
+            intensity={1.9}
+            distance={4.0}
+            decay={1.8}
+            color="#FFCA75"
+          />
         </group>
 
         {lampHovered && (
@@ -405,23 +535,23 @@ export function ReceptionCounter({
             zIndexRange={[30, 0]}
             className="pointer-events-none select-none"
           >
-            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+            <div className="rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
               <p className="font-display text-xs font-semibold text-brown">
                 Brass Banker&apos;s Lamp
               </p>
-              <p className="text-[10px] text-berry">
+              <p className="text-[10px] tracking-wide text-gold">
                 {postcardDiscovered
                   ? lampOn
-                    ? "Click to dim lamp"
-                    : "Click to switch on"
-                  : "Click to check hidden ink!"}
+                    ? "Switch lamp off"
+                    : "Switch lamp on"
+                  : "Toggle switch for secret ink"}
               </p>
             </div>
           </Html>
         )}
       </group>
 
-      {/* 2. Interactive Detective Desk: Open Ledger, Delivery Ticket & Magnifying Glass */}
+      {/* 2. Interactive Detective Desk: Open Ledger, Sliding Ticket & Magnifier */}
       <group
         position={[-0.04, 1.04, 0.06]}
         rotation={[0, -0.06, 0]}
@@ -440,10 +570,18 @@ export function ReceptionCounter({
         <HotspotBeacon
           position={[0, 0.25, 0.02]}
           visible={!ticketDiscovered}
-          color="#A34063"
+          color="#CFA15A"
         />
 
-        {/* Leather Cover */}
+        <pointLight
+          ref={deskLightRef}
+          position={[0, 0.35, 0.08]}
+          intensity={0}
+          distance={1.6}
+          decay={2}
+          color="#FFD68A"
+        />
+
         <RoundedBox
           args={[0.56, 0.025, 0.38]}
           radius={0.008}
@@ -451,9 +589,8 @@ export function ReceptionCounter({
           position={[0, 0.012, 0]}
           castShadow
         >
-          <meshStandardMaterial color="#5C4033" roughness={0.74} />
+          <meshStandardMaterial color="#3B2318" roughness={0.72} />
         </RoundedBox>
-        {/* Left & Right Open Pages */}
         <mesh
           position={[-0.13, 0.032, 0]}
           rotation={[0, 0, 0.05]}
@@ -473,30 +610,34 @@ export function ReceptionCounter({
           <meshStandardMaterial map={ledgerPageTex} roughness={0.86} />
         </mesh>
 
-        {/* Mysterious Berry Delivery Ticket Sitting on Ledger */}
-        <group position={[-0.1, 0.048, 0.04]} rotation={[0, 0.14, 0.04]}>
+        {/* Sliding Burgundy Delivery Ticket */}
+        <group
+          ref={ticketRef}
+          position={[-0.1, 0.048, 0.04]}
+          rotation={[0, 0.14, 0.04]}
+        >
           <mesh castShadow>
             <boxGeometry args={[0.16, 0.008, 0.11]} />
             <meshStandardMaterial
-              color="#FBE7C2"
-              emissive={deskHovered ? "#F5C978" : "#000000"}
-              emissiveIntensity={deskHovered ? 0.35 : 0}
+              color="#E7D8BE"
+              emissive={deskHovered || ticketDiscovered ? "#F5BA63" : "#000000"}
+              emissiveIntensity={deskHovered ? 0.32 : ticketDiscovered ? 0.12 : 0}
               roughness={0.8}
             />
           </mesh>
           <mesh position={[-0.04, 0.006, 0]}>
             <boxGeometry args={[0.045, 0.004, 0.075]} />
-            <meshStandardMaterial color="#A34063" roughness={0.5} />
+            <meshStandardMaterial color="#7D2943" roughness={0.5} />
           </mesh>
         </group>
 
-        {/* Animated Golden Detective Magnifying Glass */}
+        {/* Animated Brass Magnifying Glass */}
         <group ref={magnifierRef} position={[0.16, 0.055, 0.12]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
             <torusGeometry args={[0.068, 0.012, 10, 24]} />
             <meshStandardMaterial
-              color="#E7A948"
-              metalness={0.82}
+              color="#CFA15A"
+              metalness={0.84}
               roughness={0.22}
             />
           </mesh>
@@ -511,23 +652,23 @@ export function ReceptionCounter({
           </mesh>
           <mesh position={[0.09, 0, 0.06]} rotation={[0, -0.95, Math.PI / 2]}>
             <cylinderGeometry args={[0.012, 0.015, 0.14, 10]} />
-            <meshStandardMaterial color="#5C4033" roughness={0.62} />
+            <meshStandardMaterial color="#3B2318" roughness={0.62} />
           </mesh>
         </group>
 
-        {/* Brass Inkwell & Feather Quill */}
+        {/* Brass Inkwell & Quill */}
         <group position={[0.38, 0, -0.06]}>
           <mesh position={[0, 0.03, 0]} castShadow>
             <cylinderGeometry args={[0.038, 0.045, 0.06, 16]} />
             <meshStandardMaterial
-              color="#D8A24A"
-              metalness={0.78}
+              color="#CFA15A"
+              metalness={0.8}
               roughness={0.28}
             />
           </mesh>
           <mesh position={[0.03, 0.14, -0.02]} rotation={[0.2, 0.1, -0.35]}>
             <coneGeometry args={[0.018, 0.22, 8]} />
-            <meshStandardMaterial color="#FFF8F1" roughness={0.65} />
+            <meshStandardMaterial color="#E7DAC1" roughness={0.65} />
           </mesh>
         </group>
 
@@ -539,14 +680,14 @@ export function ReceptionCounter({
             zIndexRange={[30, 0]}
             className="pointer-events-none select-none"
           >
-            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+            <div className="rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
               <p className="font-display text-xs font-semibold text-brown">
-                Detective Desk &amp; Ticket
+                Detective Desk Ledger
               </p>
-              <p className="text-[10px] text-berry">
+              <p className="text-[10px] tracking-wide text-gold">
                 {ticketDiscovered
-                  ? "Click to re-inspect ticket"
-                  : "Click to inspect with magnifier!"}
+                  ? "Re-examine delivery ticket"
+                  : "Sweep magnifier over ticket"}
               </p>
             </div>
           </Html>
@@ -555,6 +696,7 @@ export function ReceptionCounter({
 
       {/* 3. Interactive Brass Service Bell (Right) */}
       <group
+        ref={bellAssemblyRef}
         position={[0.84, 1.04, 0.14]}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -570,7 +712,7 @@ export function ReceptionCounter({
       >
         <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.125, 0.135, 0.03, 24]} />
-          <meshStandardMaterial color="#4D3226" roughness={0.64} />
+          <meshStandardMaterial color="#2E1B13" roughness={0.6} />
         </mesh>
         <group ref={bellDomeRef}>
           <mesh position={[0, 0.03, 0]} castShadow>
@@ -578,18 +720,18 @@ export function ReceptionCounter({
               args={[0.105, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]}
             />
             <meshStandardMaterial
-              color="#E7A948"
-              metalness={0.85}
-              roughness={0.2}
-              emissive="#E7A948"
-              emissiveIntensity={bellHovered ? 0.16 : 0}
+              color="#CFA15A"
+              metalness={0.88}
+              roughness={0.18}
+              emissive="#CFA15A"
+              emissiveIntensity={bellHovered ? 0.18 : 0}
             />
           </mesh>
           <mesh ref={bellPlungerRef} position={[0, 0.115, 0]} castShadow>
             <cylinderGeometry args={[0.02, 0.014, 0.038, 14]} />
             <meshStandardMaterial
-              color="#FFF3D6"
-              metalness={0.75}
+              color="#EFE4CE"
+              metalness={0.78}
               roughness={0.22}
             />
           </mesh>
@@ -603,18 +745,24 @@ export function ReceptionCounter({
             zIndexRange={[30, 0]}
             className="pointer-events-none select-none"
           >
-            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+            <div className="rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
               <p className="font-display text-xs font-semibold text-brown">
                 Brass Service Bell
               </p>
-              <p className="text-[10px] text-berry">Click to summon Pipkin</p>
+              <p className="text-[10px] tracking-wide text-gold">
+                Ring for Inspector Pipkin
+              </p>
             </div>
           </Html>
         )}
       </group>
 
-      {/* 4. Small Wooden Letter Tray (Back Right) */}
-      <group position={[1.02, 1.04, -0.22]} rotation={[0, -0.18, 0]}>
+      {/* 4. Wooden Letter Tray & Scattered Archival Papers (Reacts to Impact) */}
+      <group
+        ref={letterTrayRef}
+        position={[1.02, 1.04, -0.22]}
+        rotation={[0, -0.18, 0]}
+      >
         <RoundedBox
           args={[0.32, 0.045, 0.24]}
           radius={0.01}
@@ -622,15 +770,15 @@ export function ReceptionCounter({
           position={[0, 0.022, 0]}
           castShadow
         >
-          <meshStandardMaterial color="#6D4A38" roughness={0.68} />
+          <meshStandardMaterial color="#482B1E" roughness={0.62} />
         </RoundedBox>
         <mesh position={[0, 0.052, 0]} rotation={[0, 0.06, 0]} castShadow>
           <boxGeometry args={[0.25, 0.018, 0.17]} />
-          <meshStandardMaterial color="#FFF8F1" roughness={0.86} />
+          <meshStandardMaterial color="#E7DAC1" roughness={0.86} />
         </mesh>
         <mesh position={[-0.01, 0.068, 0]} rotation={[0, -0.09, 0]} castShadow>
           <boxGeometry args={[0.24, 0.016, 0.16]} />
-          <meshStandardMaterial color="#FBE7C2" roughness={0.86} />
+          <meshStandardMaterial color="#D5C1A0" roughness={0.86} />
         </mesh>
       </group>
     </group>

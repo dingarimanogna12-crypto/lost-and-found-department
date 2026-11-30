@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, ArrowRight, Compass, Sparkles } from "lucide-react";
+import { Archive, ArrowRight, Compass } from "lucide-react";
 
 const SAMPLE_MISSING_PATHS = [
   { href: "/dreams", label: "/dreams" },
@@ -11,17 +11,16 @@ const SAMPLE_MISSING_PATHS = [
 export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-      <div className="w-full max-w-3xl space-y-7 rounded-3xl border-2 border-brown/15 bg-parchment/60 p-6 shadow-[0_24px_60px_-28px_rgba(92,64,51,0.28)] sm:p-11">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-berry/25 bg-cream px-3.5 py-1.5 text-sm font-medium text-berry shadow-xs">
+      <div className="w-full max-w-3xl space-y-7 rounded-xl border border-gold/30 bg-parchment/90 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.8)] sm:p-11">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/20 pb-4">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
             <Archive className="h-4 w-4" aria-hidden="true" />
-            <span>Bureau Front Desk</span>
+            <span>Bureau Front Desk · Main Hall</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-sage/70 bg-sage-soft px-3 py-1 text-xs font-medium text-brown">
-            <Sparkles className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-            <span>Pipkin on Duty</span>
-          </div>
+          <span className="font-mono text-xs text-brown-muted">
+            Inspector Pipkin on Duty
+          </span>
         </div>
 
         <div className="space-y-3.5">
@@ -29,10 +28,10 @@ export default function HomePage() {
             The Lost &amp; Found Department
           </h1>
           <p className="text-base leading-relaxed text-brown-muted sm:text-lg">
-            Welcome to the Main Hall. Whenever a visitor opens a missing URL,
-            Next.js routes them to our interactive 3D storybook post office
-            where Pipkin generates a custom parcel from the lost address and
-            helps recover real destinations.
+            Whenever a visitor requests a nonexistent URL, Next.js issues a
+            genuine HTTP 404 and opens our interactive 3D walnut archive—where
+            Inspector Pipkin investigates your missing route, generates a
+            custom parcel, and helps track down real destinations.
           </p>
         </div>
 
@@ -40,17 +39,17 @@ export default function HomePage() {
           <Link
             href="/missing-parcel"
             prefetch={false}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-berry px-6 py-3 text-base font-medium text-cream shadow-sm transition-all hover:bg-berry-hover active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gold/45 bg-berry px-6 py-3 text-base font-medium text-brown shadow-sm transition-colors hover:bg-berry-hover active:scale-[0.98]"
           >
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>Enter the 404 Office</span>
+            <Compass className="h-4 w-4 text-gold" aria-hidden="true" />
+            <span>Enter the 404 Archive</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
-        <div className="border-t border-brown/12 pt-5">
-          <p className="text-xs font-medium tracking-wide text-brown-muted uppercase">
-            Try opening a missing parcel route
+        <div className="border-t border-gold/20 pt-5">
+          <p className="text-[11px] font-medium tracking-[0.14em] text-gold uppercase">
+            Inspect a sample misplaced route
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {SAMPLE_MISSING_PATHS.map((sample) => (
@@ -58,7 +57,7 @@ export default function HomePage() {
                 key={sample.href}
                 href={sample.href}
                 prefetch={false}
-                className="inline-flex items-center rounded-full border border-brown/15 bg-cream px-3.5 py-1.5 font-mono text-xs text-brown transition-all hover:border-berry/40 hover:bg-gold-soft/50 hover:text-berry active:scale-[0.98]"
+                className="inline-flex items-center rounded-lg border border-gold/25 bg-cream/85 px-3.5 py-1.5 font-mono text-xs text-brown transition-colors hover:border-gold hover:bg-berry/35 active:scale-[0.98]"
               >
                 {sample.label}
               </Link>

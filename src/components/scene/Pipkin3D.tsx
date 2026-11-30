@@ -10,17 +10,24 @@ import {
   type PipkinPoseTargets,
   type PipkinRigRefs,
 } from "@/components/scene/pipkinAnimation";
-import type { PipkinAnimationState } from "@/types/lost-and-found";
+import type {
+  CameraFocusPreset,
+  PipkinAnimationState,
+} from "@/types/lost-and-found";
 
 interface Pipkin3DProps {
   animationState: PipkinAnimationState;
+  focusPreset?: CameraFocusPreset;
+  isSpeaking?: boolean;
   position?: [number, number, number];
   rotationY?: number;
   onInteract?: () => void;
 }
 
 const INITIAL_POSE: PipkinPoseTargets = {
+  rootX: 0,
   rootY: 0,
+  rootZ: 0,
   rootRotY: -0.34,
   scaleX: 1,
   scaleY: 1,
@@ -32,6 +39,8 @@ const INITIAL_POSE: PipkinPoseTargets = {
   headRotX: 0,
   headRotY: 0,
   headRotZ: 0,
+  capRotX: -0.14,
+  capRotZ: -0.1,
   armLeftRotX: 0.06,
   armLeftRotZ: -0.22,
   armRightRotX: 0.06,
@@ -42,6 +51,8 @@ const INITIAL_POSE: PipkinPoseTargets = {
   footRightRotX: 0,
   earLeftRotZ: 0.22,
   earRightRotZ: -0.22,
+  eyeTrackX: 0,
+  eyeTrackY: 0,
   browLeftY: 0.125,
   browRightY: 0.125,
   browLeftRotZ: Math.PI / 2 + 0.06,
@@ -51,12 +62,12 @@ const INITIAL_POSE: PipkinPoseTargets = {
 };
 
 /**
- * Original stylized 3D mascot Pipkin, the miniature Lost & Found postal clerk.
- * Uses sculpted lathe profiles, expressive eyes/eyelids/brows, a berry-pink
- * postal uniform, readable PIPKIN badge, and smooth 6-state animation.
+ * Original stylized 3D mascot Pipkin, the miniature Lost & Found postal investigator.
  */
 export function Pipkin3D({
   animationState,
+  focusPreset = "overview",
+  isSpeaking = false,
   position = [1.74, 0, 0.16],
   rotationY = -0.34,
   onInteract,
@@ -66,12 +77,15 @@ export function Pipkin3D({
   const rootRef = useRef<THREE.Group>(null);
   const torsoRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
+  const capRef = useRef<THREE.Group>(null);
   const armLeftRef = useRef<THREE.Group>(null);
   const armRightRef = useRef<THREE.Group>(null);
   const footLeftRef = useRef<THREE.Group>(null);
   const footRightRef = useRef<THREE.Group>(null);
   const earLeftRef = useRef<THREE.Group>(null);
   const earRightRef = useRef<THREE.Group>(null);
+  const eyeLeftRef = useRef<THREE.Group>(null);
+  const eyeRightRef = useRef<THREE.Group>(null);
   const browLeftRef = useRef<THREE.Mesh>(null);
   const browRightRef = useRef<THREE.Mesh>(null);
   const eyelidLeftRef = useRef<THREE.Mesh>(null);
@@ -174,12 +188,15 @@ export function Pipkin3D({
       root: rootRef.current,
       torso: torsoRef.current,
       head: headRef.current,
+      cap: capRef.current,
       armLeft: armLeftRef.current,
       armRight: armRightRef.current,
       footLeft: footLeftRef.current,
       footRight: footRightRef.current,
       earLeft: earLeftRef.current,
       earRight: earRightRef.current,
+      eyeLeft: eyeLeftRef.current,
+      eyeRight: eyeRightRef.current,
       browLeft: browLeftRef.current,
       browRight: browRightRef.current,
       eyelidLeft: eyelidLeftRef.current,
@@ -193,6 +210,8 @@ export function Pipkin3D({
       animationState,
       clock.getElapsedTime(),
       rotationY,
+      focusPreset,
+      isSpeaking,
       poseTargetRef.current,
     );
     applyPipkinPoseLerp(refs, poseTargetRef.current, delta);
@@ -220,11 +239,11 @@ export function Pipkin3D({
       {/* Grounded Miniature Clerk Mat */}
       <mesh position={[0, 0.008, 0]} receiveShadow>
         <cylinderGeometry args={[0.36, 0.37, 0.016, 28]} />
-        <meshStandardMaterial color="#FBE7C2" roughness={0.9} />
+        <meshStandardMaterial color="#DFD1B4" roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.011, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.29, 0.33, 28]} />
-        <meshBasicMaterial color="#A34063" />
+        <meshBasicMaterial color="#7D2943" />
       </mesh>
 
       {/* Animated Character Root */}
@@ -415,8 +434,12 @@ export function Pipkin3D({
             </mesh>
           </group>
 
-          {/* Miniature Berry Postal Clerk Cap */}
-          <group position={[0.015, 0.215, -0.01]} rotation={[-0.14, 0.06, -0.1]}>
+          {/* Miniature Burgundy Postal Clerk Cap */}
+          <group
+            ref={capRef}
+            position={[0.015, 0.215, -0.01]}
+            rotation={[-0.14, 0.06, -0.1]}
+          >
             {/* Cap Crown */}
             <mesh position={[0, 0.03, 0]} castShadow>
               <cylinderGeometry args={[0.145, 0.125, 0.09, 24]} />
@@ -453,9 +476,13 @@ export function Pipkin3D({
             </mesh>
           </group>
 
-          {/* Large Expressive Glossy Eyes with Catchlights */}
+          {/* Large Expressive Glossy Eyes with Catchlights & Eye Tracking */}
           {[-0.088, 0.088].map((eyeX, idx) => (
-            <group key={eyeX} position={[eyeX, 0.03, 0.225]}>
+            <group
+              key={eyeX}
+              ref={idx === 0 ? eyeLeftRef : eyeRightRef}
+              position={[eyeX, 0.03, 0.225]}
+            >
               {/* Glossy Dark Iris/Pupil */}
               <mesh scale={[0.92, 1.12, 0.72]}>
                 <sphereGeometry args={[0.048, 20, 18]} />
@@ -569,11 +596,13 @@ export function Pipkin3D({
             zIndexRange={[30, 0]}
             className="pointer-events-none select-none"
           >
-            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+            <div className="rounded-lg border border-gold/40 bg-cream/92 px-3 py-1.5 text-center shadow-lg backdrop-blur-md whitespace-nowrap">
               <p className="font-display text-xs font-semibold text-brown">
-                Pipkin · Postal Clerk
+                Inspector Pipkin
               </p>
-              <p className="text-[10px] text-berry">Click to say hello</p>
+              <p className="text-[10px] tracking-wide text-gold">
+                Click to converse
+              </p>
             </div>
           </Html>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { MessageCircleHeart, Sparkles } from "lucide-react";
+import { Feather } from "lucide-react";
 import type {
   DialogueChoiceOption,
   DialogueChoicePrompt,
@@ -14,52 +14,52 @@ export const PIPKIN_DIALOGUE_BY_STATE: Record<
   { label: string; line: string }
 > = {
   welcome: {
-    label: "Welcome",
-    line: "Oh! Hello there, little wanderer!",
+    label: "On Duty",
+    line: "Good evening. Mind the dust, and please don't lean on the brassware.",
   },
   idle: {
-    label: "Idle",
-    line: "Keeping watch over the impossible parcel and all misplaced things.",
+    label: "Observing",
+    line: "Three clues. One parcel. An alarming amount of paperwork.",
   },
   excited: {
-    label: "Excited",
-    line: "Look what we found!",
+    label: "Discovery",
+    line: "Well, now. That actually counts as progress.",
   },
   thinking: {
-    label: "Thinking",
-    line: "Hmm... where could this belong?",
+    label: "Examining",
+    line: "The address is incomplete. The confidence is impressive.",
   },
   confused: {
-    label: "Confusion",
-    line: "Oh my—where did that light or address wander off to?",
+    label: "Perplexed",
+    line: "I've seen strange deliveries. This one concerns me.",
   },
   success: {
-    label: "Success",
-    line: "Yay! Another lost thing found!",
+    label: "Resolved",
+    line: "Case filed and properly stamped. Miracles do occur.",
   },
   panic: {
-    label: "Panic",
+    label: "Alarmed",
     line: "OH NO. NOT THIS ONE AGAIN.",
   },
   suspicion: {
-    label: "Suspicion",
-    line: "Wait a minute... something about this postmark is very fishy.",
+    label: "Suspicious",
+    line: "Something about this postmark is deeply irregular.",
   },
   laughing: {
-    label: "Laughing",
-    line: "Hehehe! Honestly, you travelers make my shift so much fun!",
+    label: "Amused",
+    line: "I am beginning to regret opening this department.",
   },
   annoyance: {
-    label: "Annoyance",
-    line: "Ahem! I am a dignified miniature postal official, thank you very much.",
+    label: "Exasperated",
+    line: "Please don't touch the evidence. ...Too late.",
   },
   celebration: {
-    label: "Celebration",
-    line: "Hooray! Case closed, parcel sorted, confetti deployed!",
+    label: "Case Closed",
+    line: "Against considerable odds, we actually solved it.",
   },
 };
 
-const QUICK_REACTION_STATES: PipkinAnimationState[] = [
+const REACTION_TABS: PipkinAnimationState[] = [
   "panic",
   "suspicion",
   "thinking",
@@ -88,39 +88,22 @@ function getContextualLine(
 
   switch (state) {
     case "excited":
-      return generatedParcel.pipkinSpotMessage;
+      return `Curious—${generatedParcel.title} carries the missing path "${generatedParcel.originalPath}".`;
     case "thinking":
-      return generatedParcel.pipkinInspectMessage;
+      return `The address for ${generatedParcel.title} is incomplete. The confidence is impressive.`;
     case "success":
     case "celebration":
       return generatedParcel.pipkinRecoveryMessage;
     case "idle":
-      return `Keeping watch over ${generatedParcel.title} (${generatedParcel.originalPath}) while we gather clues.`;
+      return `Cataloging ${generatedParcel.title} (${generatedParcel.originalPath}). Three clues should settle its fate.`;
     default:
       return PIPKIN_DIALOGUE_BY_STATE[state].line;
   }
 }
 
-function getBadgeStyle(state: PipkinAnimationState): string {
-  switch (state) {
-    case "success":
-    case "celebration":
-      return "border border-sage/80 bg-sage-soft text-brown";
-    case "panic":
-    case "annoyance":
-      return "border border-berry/35 bg-berry/12 text-berry";
-    case "excited":
-    case "welcome":
-    case "laughing":
-      return "border border-gold/80 bg-gold-soft/75 text-brown";
-    default:
-      return "border border-brown/15 bg-parchment text-berry";
-  }
-}
-
 /**
- * Interactive storybook dialogue bar for Pipkin, displaying live character
- * reactions, contextual replies, and playable dialogue choices.
+ * Restrained archival dialogue bar for Inspector Pipkin, featuring live
+ * character reaction state and interactive dialogue choices.
  */
 export function PipkinDialogue({
   state,
@@ -138,32 +121,30 @@ export function PipkinDialogue({
     <section
       aria-label="Pipkin dialogue"
       aria-live="polite"
-      className="space-y-3 rounded-2xl border-2 border-brown/15 bg-cream/95 p-3.5 shadow-[0_14px_34px_-22px_rgba(92,64,51,0.28)] sm:px-5 sm:py-4"
+      className="space-y-3 rounded-xl border border-gold/30 bg-parchment/90 p-3.5 shadow-[0_14px_32px_-18px_rgba(0,0,0,0.75)] backdrop-blur-md sm:px-5 sm:py-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3 sm:items-center">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-berry/25 bg-berry text-cream shadow-xs">
-            <MessageCircleHeart className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/40 bg-berry text-brown">
+            <Feather className="h-4 w-4 text-gold" aria-hidden="true" />
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display text-sm font-semibold text-brown">
-                Pipkin
+              <span className="font-display text-sm font-semibold tracking-wide text-brown">
+                Inspector Pipkin
               </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${getBadgeStyle(state)}`}
-              >
+              <span className="border-l border-gold/35 pl-2 text-[11px] font-medium tracking-[0.12em] text-gold uppercase">
                 {entry.label}
               </span>
             </div>
 
             <motion.p
               key={`${state}-${displayLine}`}
-              initial={{ opacity: 0, y: 4 }}
+              initial={{ opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.18 }}
-              className="mt-0.5 text-sm leading-snug text-brown-muted sm:text-[15px]"
+              className="mt-0.5 text-sm leading-snug text-brown/90 sm:text-[15px]"
             >
               &ldquo;{displayLine}&rdquo;
             </motion.p>
@@ -176,7 +157,7 @@ export function PipkinDialogue({
             aria-label="Pipkin reactions"
             className="flex flex-wrap items-center gap-1"
           >
-            {QUICK_REACTION_STATES.map((item) => {
+            {REACTION_TABS.map((item) => {
               const active = state === item;
               return (
                 <button
@@ -184,10 +165,10 @@ export function PipkinDialogue({
                   type="button"
                   onClick={() => onSelectState(item)}
                   aria-pressed={active}
-                  className={`min-h-[30px] cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
+                  className={`min-h-[28px] cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors active:scale-95 ${
                     active
-                      ? "bg-berry text-cream shadow-xs"
-                      : "border border-brown/15 bg-parchment/80 text-brown hover:border-berry/40 hover:bg-parchment"
+                      ? "border-gold/70 bg-berry text-brown"
+                      : "border-gold/20 bg-cream/70 text-brown-muted hover:border-gold/45 hover:text-brown"
                   }`}
                 >
                   {PIPKIN_DIALOGUE_BY_STATE[item].label}
@@ -198,20 +179,18 @@ export function PipkinDialogue({
         )}
       </div>
 
-      {/* Interactive Player Choices */}
       {activePrompt && onChooseOption && (
-        <div className="rounded-xl border border-brown/12 bg-parchment/65 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-brown">
-            <Sparkles className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-            <span>{activePrompt.question}</span>
-          </div>
+        <div className="border-t border-gold/20 pt-3">
+          <p className="text-[11px] font-medium tracking-[0.1em] text-gold uppercase">
+            {activePrompt.question}
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {activePrompt.options.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 onClick={() => onChooseOption(option)}
-                className="min-h-[36px] cursor-pointer rounded-full border border-berry/25 bg-cream px-3.5 py-1.5 text-xs font-medium text-brown shadow-xs transition-all hover:border-berry hover:bg-berry hover:text-cream active:scale-95"
+                className="min-h-[34px] cursor-pointer rounded-lg border border-gold/35 bg-cream/85 px-3 py-1.5 text-xs font-medium text-brown transition-colors hover:border-gold hover:bg-berry active:scale-[0.98]"
               >
                 &ldquo;{option.label}&rdquo;
               </button>
