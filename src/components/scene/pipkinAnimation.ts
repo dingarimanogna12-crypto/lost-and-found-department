@@ -208,14 +208,15 @@ export function computePipkinPose(
       break;
     }
 
+    case "celebration":
     case "success": {
       const dance = Math.sin(elapsed * 8.2);
       const bounce = Math.abs(Math.sin(elapsed * 6.2));
-      out.rootY = bounce * 0.15;
-      out.rootRotY = baseRotY + Math.sin(elapsed * 4.1) * 0.24;
+      out.rootY = bounce * 0.16;
+      out.rootRotY = baseRotY + Math.sin(elapsed * 4.1) * 0.26;
       out.torsoRotZ = Math.sin(elapsed * 4.1) * 0.1;
       out.headRotZ = -Math.sin(elapsed * 4.1) * 0.1;
-      out.headRotX = -0.08;
+      out.headRotX = -0.09;
       // Alternating celebratory cheer arms & happy foot taps
       out.armLeftRotX = -0.32;
       out.armLeftRotZ = -2.18 + dance * 0.28;
@@ -231,6 +232,97 @@ export function computePipkinPose(
       out.browRightY = 0.142;
       out.eyelidScaleY = Math.max(blink, 0.32);
       out.mouthMode = "joy";
+      break;
+    }
+
+    case "panic": {
+      const shake = Math.sin(elapsed * 22);
+      const flap = Math.sin(elapsed * 16);
+      out.rootY = Math.abs(Math.sin(elapsed * 11)) * 0.08;
+      out.torsoRotZ = shake * 0.07;
+      out.torsoRotX = -0.08;
+      out.headRotZ = -shake * 0.1;
+      out.headRotY = Math.sin(elapsed * 12) * 0.16;
+      out.headRotX = -0.06;
+      // Both paws waving frantically up by cheeks
+      out.armLeftRotX = -0.85;
+      out.armLeftRotZ = -1.75 + flap * 0.35;
+      out.armRightRotX = -0.85;
+      out.armRightRotZ = 1.75 + flap * 0.35;
+      out.earLeftRotZ = 0.42;
+      out.earRightRotZ = -0.42;
+      out.browLeftY = 0.155;
+      out.browRightY = 0.155;
+      out.browLeftRotZ = Math.PI / 2 + 0.25;
+      out.browRightRotZ = Math.PI / 2 - 0.25;
+      out.eyelidScaleY = 0.01;
+      out.mouthMode = "puzzled";
+      break;
+    }
+
+    case "suspicion": {
+      const peer = Math.sin(elapsed * 1.8);
+      out.rootRotY = baseRotY - 0.22 + peer * 0.08;
+      out.torsoRotX = 0.14;
+      out.headRotX = 0.06;
+      out.headRotZ = -0.14;
+      out.headRotY = 0.12;
+      out.armLeftRotX = -0.3;
+      out.armLeftRotZ = -0.42;
+      out.armRightRotX = -0.92;
+      out.armRightRotZ = 1.15;
+      out.earLeftRotZ = 0.14;
+      out.earRightRotZ = -0.28;
+      // Asymmetric squinting suspicious brow
+      out.browLeftY = 0.145;
+      out.browRightY = 0.105;
+      out.browLeftRotZ = Math.PI / 2 + 0.14;
+      out.browRightRotZ = Math.PI / 2 + 0.26;
+      out.eyelidScaleY = 0.46;
+      out.mouthMode = "puzzled";
+      break;
+    }
+
+    case "laughing": {
+      const chuckle = Math.abs(Math.sin(elapsed * 10.5));
+      out.rootY = chuckle * 0.055;
+      out.torsoRotX = -0.1 - chuckle * 0.06;
+      out.torsoRotZ = Math.sin(elapsed * 5.5) * 0.06;
+      out.headRotX = -0.18 - chuckle * 0.08;
+      out.headRotZ = Math.sin(elapsed * 5.5) * 0.09;
+      out.armLeftRotX = -0.55;
+      out.armLeftRotZ = -0.65 - chuckle * 0.2;
+      out.armRightRotX = -0.55;
+      out.armRightRotZ = 0.65 + chuckle * 0.2;
+      out.earLeftRotZ = 0.34;
+      out.earRightRotZ = -0.34;
+      out.browLeftY = 0.145;
+      out.browRightY = 0.145;
+      out.eyelidScaleY = 0.56;
+      out.mouthMode = "joy";
+      break;
+    }
+
+    case "annoyance": {
+      const headShake = Math.sin(elapsed * 6.5);
+      out.torsoRotX = -0.06;
+      out.headRotY = headShake * 0.18;
+      out.headRotZ = 0.08;
+      // Paws planted on hips
+      out.armLeftRotX = -0.22;
+      out.armLeftRotZ = -0.78;
+      out.armRightRotX = -0.22;
+      out.armRightRotZ = 0.78;
+      out.footRightY = Math.max(0, Math.sin(elapsed * 8)) * 0.025;
+      out.earLeftRotZ = 0.06;
+      out.earRightRotZ = -0.06;
+      // Furrowed > < brows
+      out.browLeftY = 0.112;
+      out.browRightY = 0.112;
+      out.browLeftRotZ = Math.PI / 2 - 0.32;
+      out.browRightRotZ = Math.PI / 2 + 0.32;
+      out.eyelidScaleY = 0.42;
+      out.mouthMode = "puzzled";
       break;
     }
   }

@@ -84,7 +84,63 @@ export type PipkinAnimationState =
   | "thinking"
   | "excited"
   | "confused"
-  | "success";
+  | "success"
+  | "panic"
+  | "suspicion"
+  | "laughing"
+  | "annoyance"
+  | "celebration";
+
+export type CameraFocusPreset =
+  | "overview"
+  | "counter-parcel"
+  | "desk"
+  | "lamp"
+  | "window"
+  | "shelves"
+  | "pipkin";
+
+export type ClueId = "ticket" | "postcard" | "stamp";
+
+export interface MysteryClue {
+  id: ClueId;
+  number: 1 | 2 | 3;
+  title: string;
+  sourceLabel: string;
+  hint: string;
+  summary: string;
+  funnyNote: string;
+}
+
+export interface DialogueChoiceOption {
+  id: string;
+  label: string;
+  pipkinReaction: PipkinAnimationState;
+  pipkinReply: string;
+  parcelWobble?: boolean;
+}
+
+export interface DialogueChoicePrompt {
+  id: string;
+  question: string;
+  options: DialogueChoiceOption[];
+}
+
+export interface SortingOption {
+  id: string;
+  label: string;
+  subtitle: string;
+  isCorrect: boolean;
+  feedbackTitle: string;
+  pipkinReaction: PipkinAnimationState;
+  pipkinFeedback: string;
+}
+
+export interface ShelfParcelHumor {
+  reaction: PipkinAnimationState;
+  pipkinLine: string;
+  surpriseTag: string;
+}
 
 export interface LostOfficeStageProps {
   stageLabel?: string;

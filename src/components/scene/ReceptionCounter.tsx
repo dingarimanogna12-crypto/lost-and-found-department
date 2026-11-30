@@ -5,31 +5,47 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { createWalnutTexture } from "@/components/scene/textures";
-import { playReceptionBellSound } from "@/components/scene/audio";
+import {
+  playLampClickSound,
+  playReceptionBellSound,
+} from "@/components/scene/audio";
+import { HotspotBeacon } from "@/components/scene/HotspotBeacon";
 
 interface ReceptionCounterProps {
   lampOn: boolean;
+  muted?: boolean;
+  ticketDiscovered?: boolean;
+  postcardDiscovered?: boolean;
   onToggleLamp: () => void;
   onRingBell: () => void;
+  onInspectDesk: () => void;
 }
 
 /**
  * Central reception counter with recessed storybook paneling, engraved brass
- * plaque, open ledger, interactive banker's lamp, and clickable brass bell.
+ * plaque, interactive detective desk & magnifying glass, secret-ink postcard,
+ * banker's lamp, and clickable brass bell.
  */
 export function ReceptionCounter({
   lampOn,
+  muted = false,
+  ticketDiscovered = false,
+  postcardDiscovered = false,
   onToggleLamp,
   onRingBell,
+  onInspectDesk,
 }: ReceptionCounterProps) {
   const walnutTex = useMemo(() => createWalnutTexture(), []);
   const [bellHovered, setBellHovered] = useState(false);
   const [lampHovered, setLampHovered] = useState(false);
+  const [deskHovered, setDeskHovered] = useState(false);
 
   const bellDomeRef = useRef<THREE.Group>(null);
   const bellPlungerRef = useRef<THREE.Mesh>(null);
   const bellRingPulseRef = useRef(0);
   const lampGroupRef = useRef<THREE.Group>(null);
+  const magnifierRef = useRef<THREE.Group>(null);
+  const magnifierInspectRef = useRef(0);
 
   const plaqueTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -106,7 +122,9 @@ export function ReceptionCounter({
     };
   }, [walnutTex, plaqueTexture, ledgerPageTex]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
+    const t = clock.getElapsedTime();
+
     if (bellRingPulseRef.current > 0) {
       bellRingPulseRef.current = Math.max(
         0,
@@ -133,18 +151,59 @@ export function ReceptionCounter({
         ),
       );
     }
+
+    if (magnifierRef.current) {
+      if (magnifierInspectRef.current > 0) {
+        magnifierInspectRef.current = Math.max(
+          0,
+          magnifierInspectRef.current - delta * 0.85,
+        );
+        const k = magnifierInspectRef.current;
+        magnifierRef.current.position.set(
+          -0.06 + Math.sin(k * Math.PI * 3) * 0.11,
+          0.16 + Math.sin(k * Math.PI) * 0.06,
+          0.02 + Math.cos(k * Math.PI * 2) * 0.06,
+        );
+        magnifierRef.current.rotation.set(-0.35, 0.25, Math.sin(k * 8) * 0.16);
+      } else {
+        const hoverLift = deskHovered ? 0.09 : 0.055;
+        magnifierRef.current.position.x = THREE.MathUtils.lerp(
+          magnifierRef.current.position.x,
+          0.16,
+          Math.min(1, delta * 8),
+        );
+        magnifierRef.current.position.y = THREE.MathUtils.lerp(
+          magnifierRef.current.position.y,
+          hoverLift + Math.sin(t * 2) * 0.008,
+          Math.min(1, delta * 8),
+        );
+        magnifierRef.current.position.z = THREE.MathUtils.lerp(
+          magnifierRef.current.position.z,
+          0.12,
+          Math.min(1, delta * 8),
+        );
+        magnifierRef.current.rotation.set(-0.1, 0.45, 0.08);
+      }
+    }
   });
 
   function handleBellClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
     bellRingPulseRef.current = 1;
-    playReceptionBellSound();
+    playReceptionBellSound(muted);
     onRingBell();
   }
 
   function handleLampClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
+    playLampClickSound(muted, !lampOn);
     onToggleLamp();
+  }
+
+  function handleDeskClick(e: ThreeEvent<MouseEvent>) {
+    e.stopPropagation();
+    magnifierInspectRef.current = 1;
+    onInspectDesk();
   }
 
   return (
@@ -232,7 +291,7 @@ export function ReceptionCounter({
 
       {/* --- COUNTERTOP PROPS (Countertop surface is y = 1.04) --- */}
 
-      {/* 1. Interactive Banker's Lamp (Left) */}
+      {/* 1. Interactive Banker's Lamp + Secret-Ink Postcard (Left) */}
       <group
         ref={lampGroupRef}
         position={[-0.92, 1.04, -0.08]}
@@ -249,7 +308,33 @@ export function ReceptionCounter({
         }}
         onClick={handleLampClick}
       >
-        {/* Stepped Brass Base */}
+        <HotspotBeacon
+          position={[0.04, 0.58, 0.04]}
+          visible={!postcardDiscovered}
+          color="#F5C978"
+        />
+
+        {/* Secret-Ink Postcard Tucked Under the Lamp Glow */}
+        <group position={[0.16, 0.01, 0.16]} rotation={[0, -0.35, 0]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.18, 0.01, 0.12]} />
+            <meshStandardMaterial
+              color="#FFF8F1"
+              emissive={lampOn && postcardDiscovered ? "#F5C978" : "#000000"}
+              emissiveIntensity={lampOn && postcardDiscovered ? 0.55 : 0}
+              roughness={0.8}
+            />
+          </mesh>
+          <mesh position={[0, 0.007, 0]}>
+            <boxGeometry args={[0.14, 0.004, 0.075]} />
+            <meshStandardMaterial
+              color={lampOn ? "#E7A948" : "#DEC7AE"}
+              emissive={lampOn ? "#F5C978" : "#000000"}
+              emissiveIntensity={lampOn ? 0.65 : 0}
+            />
+          </mesh>
+        </group>
+
         <mesh position={[0, 0.02, 0]} castShadow>
           <cylinderGeometry args={[0.13, 0.15, 0.04, 24]} />
           <meshStandardMaterial
@@ -266,7 +351,6 @@ export function ReceptionCounter({
             roughness={0.28}
           />
         </mesh>
-        {/* Brass Stem */}
         <mesh position={[-0.02, 0.24, 0]} rotation={[0, 0, 0.1]} castShadow>
           <cylinderGeometry args={[0.018, 0.022, 0.36, 14]} />
           <meshStandardMaterial
@@ -275,7 +359,6 @@ export function ReceptionCounter({
             roughness={0.26}
           />
         </mesh>
-        {/* Curved Arm */}
         <mesh position={[0.04, 0.4, 0]} rotation={[0, 0, -0.75]} castShadow>
           <cylinderGeometry args={[0.016, 0.016, 0.16, 12]} />
           <meshStandardMaterial
@@ -284,31 +367,30 @@ export function ReceptionCounter({
             roughness={0.26}
           />
         </mesh>
-        {/* Banker's Lamp Shade (Warm Amber/Gold Glass) */}
+
         <group position={[0.09, 0.39, 0]} rotation={[0, 0, -0.18]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.08, 0.17, 0.15, 20]} />
             <meshStandardMaterial
               color={lampOn ? "#F0AE4A" : "#9E7843"}
               emissive={lampOn ? "#FFBA52" : "#000000"}
-              emissiveIntensity={lampOn ? 0.55 : 0}
+              emissiveIntensity={lampOn ? 0.6 : 0}
               roughness={0.32}
             />
           </mesh>
-          {/* Glowing Bulb Inside Shade */}
           <mesh position={[0, -0.04, 0]}>
             <sphereGeometry args={[0.045, 14, 14]} />
             <meshStandardMaterial
               color="#FFF6D6"
               emissive={lampOn ? "#FFD580" : "#3A2B1C"}
-              emissiveIntensity={lampOn ? 1.8 : 0}
+              emissiveIntensity={lampOn ? 1.85 : 0}
             />
           </mesh>
           {lampOn && (
             <pointLight
               position={[0, -0.08, 0.04]}
-              intensity={1.55}
-              distance={3.6}
+              intensity={1.7}
+              distance={3.8}
               decay={1.8}
               color="#FFD185"
             />
@@ -317,7 +399,7 @@ export function ReceptionCounter({
 
         {lampHovered && (
           <Html
-            position={[0.06, 0.62, 0]}
+            position={[0.06, 0.64, 0]}
             center
             distanceFactor={5.5}
             zIndexRange={[30, 0]}
@@ -328,15 +410,39 @@ export function ReceptionCounter({
                 Brass Banker&apos;s Lamp
               </p>
               <p className="text-[10px] text-berry">
-                {lampOn ? "Click to switch off" : "Click to switch on"}
+                {postcardDiscovered
+                  ? lampOn
+                    ? "Click to dim lamp"
+                    : "Click to switch on"
+                  : "Click to check hidden ink!"}
               </p>
             </div>
           </Html>
         )}
       </group>
 
-      {/* 2. Open Leather Ledger & Inkwell with Quill (Center) */}
-      <group position={[-0.04, 1.04, 0.06]} rotation={[0, -0.06, 0]}>
+      {/* 2. Interactive Detective Desk: Open Ledger, Delivery Ticket & Magnifying Glass */}
+      <group
+        position={[-0.04, 1.04, 0.06]}
+        rotation={[0, -0.06, 0]}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setDeskHovered(true);
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={(e) => {
+          e.stopPropagation();
+          setDeskHovered(false);
+          document.body.style.cursor = "auto";
+        }}
+        onClick={handleDeskClick}
+      >
+        <HotspotBeacon
+          position={[0, 0.25, 0.02]}
+          visible={!ticketDiscovered}
+          color="#A34063"
+        />
+
         {/* Leather Cover */}
         <RoundedBox
           args={[0.56, 0.025, 0.38]}
@@ -366,11 +472,48 @@ export function ReceptionCounter({
           <boxGeometry args={[0.24, 0.018, 0.34]} />
           <meshStandardMaterial map={ledgerPageTex} roughness={0.86} />
         </mesh>
-        {/* Berry Bookmark Ribbon */}
-        <mesh position={[0.06, 0.042, 0.14]} rotation={[0.12, 0.18, 0]}>
-          <boxGeometry args={[0.022, 0.006, 0.14]} />
-          <meshStandardMaterial color="#A34063" roughness={0.45} />
-        </mesh>
+
+        {/* Mysterious Berry Delivery Ticket Sitting on Ledger */}
+        <group position={[-0.1, 0.048, 0.04]} rotation={[0, 0.14, 0.04]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.16, 0.008, 0.11]} />
+            <meshStandardMaterial
+              color="#FBE7C2"
+              emissive={deskHovered ? "#F5C978" : "#000000"}
+              emissiveIntensity={deskHovered ? 0.35 : 0}
+              roughness={0.8}
+            />
+          </mesh>
+          <mesh position={[-0.04, 0.006, 0]}>
+            <boxGeometry args={[0.045, 0.004, 0.075]} />
+            <meshStandardMaterial color="#A34063" roughness={0.5} />
+          </mesh>
+        </group>
+
+        {/* Animated Golden Detective Magnifying Glass */}
+        <group ref={magnifierRef} position={[0.16, 0.055, 0.12]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <torusGeometry args={[0.068, 0.012, 10, 24]} />
+            <meshStandardMaterial
+              color="#E7A948"
+              metalness={0.82}
+              roughness={0.22}
+            />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.06, 20]} />
+            <meshPhysicalMaterial
+              color="#FFFDF8"
+              transparent
+              opacity={0.35}
+              roughness={0.1}
+            />
+          </mesh>
+          <mesh position={[0.09, 0, 0.06]} rotation={[0, -0.95, Math.PI / 2]}>
+            <cylinderGeometry args={[0.012, 0.015, 0.14, 10]} />
+            <meshStandardMaterial color="#5C4033" roughness={0.62} />
+          </mesh>
+        </group>
 
         {/* Brass Inkwell & Feather Quill */}
         <group position={[0.38, 0, -0.06]}>
@@ -387,6 +530,27 @@ export function ReceptionCounter({
             <meshStandardMaterial color="#FFF8F1" roughness={0.65} />
           </mesh>
         </group>
+
+        {deskHovered && (
+          <Html
+            position={[0, 0.28, 0]}
+            center
+            distanceFactor={5.5}
+            zIndexRange={[30, 0]}
+            className="pointer-events-none select-none"
+          >
+            <div className="rounded-xl border border-brown/20 bg-cream/95 px-2.5 py-1.5 text-center shadow-md whitespace-nowrap">
+              <p className="font-display text-xs font-semibold text-brown">
+                Detective Desk &amp; Ticket
+              </p>
+              <p className="text-[10px] text-berry">
+                {ticketDiscovered
+                  ? "Click to re-inspect ticket"
+                  : "Click to inspect with magnifier!"}
+              </p>
+            </div>
+          </Html>
+        )}
       </group>
 
       {/* 3. Interactive Brass Service Bell (Right) */}
@@ -404,12 +568,10 @@ export function ReceptionCounter({
         }}
         onClick={handleBellClick}
       >
-        {/* Walnut Base Ring */}
         <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.125, 0.135, 0.03, 24]} />
           <meshStandardMaterial color="#4D3226" roughness={0.64} />
         </mesh>
-        {/* Gleaming Brass Dome */}
         <group ref={bellDomeRef}>
           <mesh position={[0, 0.03, 0]} castShadow>
             <sphereGeometry
@@ -423,7 +585,6 @@ export function ReceptionCounter({
               emissiveIntensity={bellHovered ? 0.16 : 0}
             />
           </mesh>
-          {/* Bell Plunger Button */}
           <mesh ref={bellPlungerRef} position={[0, 0.115, 0]} castShadow>
             <cylinderGeometry args={[0.02, 0.014, 0.038, 14]} />
             <meshStandardMaterial
@@ -446,7 +607,7 @@ export function ReceptionCounter({
               <p className="font-display text-xs font-semibold text-brown">
                 Brass Service Bell
               </p>
-              <p className="text-[10px] text-berry">Click to ring</p>
+              <p className="text-[10px] text-berry">Click to summon Pipkin</p>
             </div>
           </Html>
         )}

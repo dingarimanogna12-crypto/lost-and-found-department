@@ -13,23 +13,50 @@ interface ParcelItemProps {
   parcel: InspectableParcel;
   isSelected: boolean;
   isFeatured?: boolean;
+  crashNonce?: number;
+  wobbleNonce?: number;
+  isOpened?: boolean;
   onSelect: (parcel: InspectableParcel) => void;
 }
 
 /**
  * Interactive stylized mysterious parcel placed on the office shelves or
  * featured reception arrival cushion.
- * Supports hover tooltip + lift, click selection, and gentle float animation.
+ * Supports crash-landing, wobble reactions, celebration opening, hover tooltip,
+ * and gentle float animation.
  */
 export function ParcelItem({
   parcel,
   isSelected,
   isFeatured = false,
+  crashNonce = 0,
+  wobbleNonce = 0,
+  isOpened = false,
   onSelect,
 }: ParcelItemProps) {
   const groupRef = useRef<THREE.Group>(null);
   const haloRef = useRef<THREE.Mesh>(null);
+  const revealRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
+
+  const crashDropRef = useRef(isFeatured ? 1 : 0);
+  const lastCrashRef = useRef(crashNonce);
+  const wobbleTimerRef = useRef(0);
+  const lastWobbleRef = useRef(wobbleNonce);
+
+  useEffect(() => {
+    if (crashNonce !== lastCrashRef.current) {
+      lastCrashRef.current = crashNonce;
+      crashDropRef.current = 1;
+    }
+  }, [crashNonce]);
+
+  useEffect(() => {
+    if (wobbleNonce !== lastWobbleRef.current) {
+      lastWobbleRef.current = wobbleNonce;
+      wobbleTimerRef.current = 1;
+    }
+  }, [wobbleNonce]);
 
   useEffect(() => {
     return () => {
@@ -44,12 +71,41 @@ export function ParcelItem({
     if (!group) return;
 
     const t = clock.getElapsedTime();
-    const idleFloat = isFeatured ? Math.sin(t * 2.0) * 0.014 : 0;
-    const targetY = isSelected
-      ? parcel.position[1] + 0.14 + Math.sin(t * 2.4) * 0.028
-      : hovered
-        ? parcel.position[1] + 0.055
-        : parcel.position[1] + idleFloat;
+
+    if (crashDropRef.current > 0) {
+      crashDropRef.current = Math.max(0, crashDropRef.current - delta * 1.65);
+    }
+    if (wobbleTimerRef.current > 0) {
+      wobbleTimerRef.current = Math.max(0, wobbleTimerRef.current - delta * 1.4);
+    }
+
+    const crashProgress = 1 - crashDropRef.current;
+    // Bouncy drop from y + 1.05 down onto the counter
+    const crashOffsetY =
+      crashDropRef.current > 0
+        ? Math.max(
+            0,
+            Math.pow(crashDropRef.current, 1.5) * 1.05 +
+              Math.abs(Math.sin(crashProgress * Math.PI * 2.5)) *
+                crashDropRef.current *
+                0.14,
+          )
+        : 0;
+
+    const wobbleZ =
+      wobbleTimerRef.current > 0
+        ? Math.sin(wobbleTimerRef.current * 28) * wobbleTimerRef.current * 0.24
+        : 0;
+
+    const idleFloat = isFeatured && !isOpened ? Math.sin(t * 2.0) * 0.014 : 0;
+    const targetY =
+      (isOpened
+        ? parcel.position[1] + 0.16 + Math.sin(t * 2.6) * 0.03
+        : isSelected
+          ? parcel.position[1] + 0.14 + Math.sin(t * 2.4) * 0.028
+          : hovered
+            ? parcel.position[1] + 0.055
+            : parcel.position[1] + idleFloat) + crashOffsetY;
 
     const targetZ = isSelected
       ? parcel.position[2] + (isFeatured ? 0.08 : 0.22)
@@ -57,18 +113,23 @@ export function ParcelItem({
         ? parcel.position[2] + (isFeatured ? 0.03 : 0.06)
         : parcel.position[2];
 
-    const targetScale = isSelected ? 1.1 : hovered ? 1.055 : 1;
+    const targetScale = isOpened
+      ? 1.14
+      : isSelected
+        ? 1.1
+        : hovered
+          ? 1.055
+          : 1;
 
     group.position.x = THREE.MathUtils.lerp(
       group.position.x,
       parcel.position[0],
       Math.min(1, delta * 9),
     );
-    group.position.y = THREE.MathUtils.lerp(
-      group.position.y,
-      targetY,
-      Math.min(1, delta * 9),
-    );
+    group.position.y =
+      crashDropRef.current > 0
+        ? targetY
+        : THREE.MathUtils.lerp(group.position.y, targetY, Math.min(1, delta * 9));
     group.position.z = THREE.MathUtils.lerp(
       group.position.z,
       targetZ,
@@ -82,19 +143,31 @@ export function ParcelItem({
     );
     group.scale.setScalar(nextScale);
 
-    const targetRotY = isSelected
-      ? parcel.rotation[1] + Math.sin(t * 1.4) * 0.22
-      : hovered
-        ? parcel.rotation[1] + 0.12
-        : parcel.rotation[1];
+    const targetRotY = isOpened
+      ? parcel.rotation[1] + t * 0.9
+      : isSelected
+        ? parcel.rotation[1] + Math.sin(t * 1.4) * 0.22
+        : hovered
+          ? parcel.rotation[1] + 0.12
+          : parcel.rotation[1];
     group.rotation.y = THREE.MathUtils.lerp(
       group.rotation.y,
       targetRotY,
       Math.min(1, delta * 7),
     );
+    group.rotation.z = THREE.MathUtils.lerp(
+      group.rotation.z,
+      parcel.rotation[2] + wobbleZ,
+      Math.min(1, delta * 14),
+    );
 
     if (haloRef.current) {
       haloRef.current.rotation.z = t * 0.8;
+    }
+
+    if (revealRef.current) {
+      revealRef.current.position.y = 0.28 + Math.sin(t * 3.4) * 0.035;
+      revealRef.current.rotation.y = t * 1.8;
     }
   });
 
@@ -420,6 +493,44 @@ export function ParcelItem({
           <mesh position={[0.11, -0.04, 0.138]} rotation={[0, 0, -0.22]}>
             <boxGeometry args={[0.075, 0.11, 0.008]} />
             <meshStandardMaterial color="#FFF8F1" roughness={0.85} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Ridiculous Celebratory Contents Floating Out When Case Is Solved */}
+      {isOpened && (
+        <group ref={revealRef} position={[0, 0.28, 0]} raycast={() => null}>
+          {/* Miniature Golden Duck of Eternal Focus */}
+          <mesh position={[0, 0, 0]} castShadow>
+            <sphereGeometry args={[0.075, 16, 14]} />
+            <meshStandardMaterial
+              color="#F5C978"
+              emissive="#E7A948"
+              emissiveIntensity={0.4}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh position={[0, 0.085, 0.035]} castShadow>
+            <sphereGeometry args={[0.048, 14, 12]} />
+            <meshStandardMaterial
+              color="#F5C978"
+              emissive="#E7A948"
+              emissiveIntensity={0.4}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh position={[0, 0.08, 0.085]} rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[0.02, 0.036, 10]} />
+            <meshStandardMaterial color="#D96B43" roughness={0.4} />
+          </mesh>
+          {/* Orbiting Tiny Star */}
+          <mesh position={[0.14, 0.06, 0]}>
+            <octahedronGeometry args={[0.035, 0]} />
+            <meshStandardMaterial
+              color="#A34063"
+              emissive="#A34063"
+              emissiveIntensity={0.65}
+            />
           </mesh>
         </group>
       )}

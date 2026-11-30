@@ -24,14 +24,29 @@ import {
   Package,
   RotateCcw,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { LOST_PARCELS } from "@/data/parcels";
 import { generateSmartParcel } from "@/lib/smartParcelGenerator";
 import {
+  buildMysteryClues,
+  buildSortingChallenge,
+  IMPOSSIBLE_PARCEL_LABEL,
+  MYSTERY_DIALOGUE_PROMPTS,
+  SHELF_PARCEL_HUMOR,
+} from "@/lib/mysteryData";
+import {
+  type CameraFocusPreset,
+  type ClueId,
+  type DialogueChoiceOption,
+  type DialogueChoicePrompt,
   type InspectableParcel,
   isGeneratedParcel,
+  type MysteryClue,
   type PipkinAnimationState,
+  type SortingOption,
 } from "@/types/lost-and-found";
 import { RoomShell } from "@/components/scene/RoomShell";
 import { RoundWindow } from "@/components/scene/RoundWindow";
@@ -45,7 +60,15 @@ import {
   DEFAULT_CAMERA_POSITION,
 } from "@/components/scene/CameraRig";
 import { Pipkin3D } from "@/components/scene/Pipkin3D";
+import { ConfettiBurst } from "@/components/scene/ConfettiBurst";
 import { PipkinDialogue } from "@/components/ui/PipkinDialogue";
+import { CaseNotebook } from "@/components/ui/CaseNotebook";
+import {
+  playCelebrationFanfare,
+  playClueDiscoverySound,
+  playComedicBoingSound,
+  playCrashThudSound,
+} from "@/components/scene/audio";
 
 function checkWebGLAvailability(): boolean {
   if (typeof window === "undefined") return true;
@@ -87,7 +110,7 @@ function WebGLFallback({ reason }: { reason: string }) {
     <div
       role="region"
       aria-label="3D Office Fallback"
-      className="flex min-h-[300px] w-full flex-col items-center justify-center rounded-3xl border-2 border-brown/15 bg-gradient-to-b from-gold-soft/45 via-parchment to-cream p-6 text-center shadow-[0_24px_60px_-28px_rgba(92,64,51,0.3)] sm:min-h-[360px] sm:p-8"
+      className="flex min-h-[280px] w-full flex-col items-center justify-center rounded-3xl border-2 border-brown/15 bg-gradient-to-b from-gold-soft/45 via-parchment to-cream p-6 text-center shadow-[0_24px_60px_-28px_rgba(92,64,51,0.3)] sm:min-h-[340px] sm:p-8"
     >
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-brown/15 bg-cream text-berry">
         <Package className="h-6 w-6" aria-hidden="true" />
@@ -96,8 +119,8 @@ function WebGLFallback({ reason }: { reason: string }) {
         3D View Unavailable
       </h2>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-brown-muted">
-        {reason} You can still inspect the parcel recovered for your URL or
-        return to the Main Hall below.
+        {reason} You can still investigate all clues, talk with Pipkin, and
+        solve the Case File below.
       </p>
     </div>
   );
@@ -108,28 +131,64 @@ interface LostFoundSceneProps {
 }
 
 /**
- * Interactive 3D Lost & Found Department office scene with Pipkin and the
- * URL-aware generated parcel.
+ * Interactive 3D Lost & Found Department adventure scene starring Pipkin
+ * and The Case of the Impossible Parcel.
  */
 export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
   const [webglSupported] = useState<boolean>(() => checkWebGLAvailability());
   const [sceneReady, setSceneReady] = useState(false);
+  const [muted, setMuted] = useState(false);
+
   const [selectedParcel, setSelectedParcel] =
     useState<InspectableParcel | null>(null);
   const [lampOn, setLampOn] = useState(true);
-  const [bellRings, setBellRings] = useState(0);
+  const [bellCount, setBellCount] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
+  const [focusPreset, setFocusPreset] =
+    useState<CameraFocusPreset>("overview");
+  const [focusNonce, setFocusNonce] = useState(0);
+
   const [pipkinState, setPipkinState] =
-    useState<PipkinAnimationState>("welcome");
-  const [customDialogue, setCustomDialogue] = useState<string | null>(null);
+    useState<PipkinAnimationState>("panic");
+  const [customDialogue, setCustomDialogue] = useState<string | null>(
+    "OH NO. NOT THIS ONE AGAIN.",
+  );
+  const [activePrompt, setActivePrompt] =
+    useState<DialogueChoicePrompt | null>(null);
+
+  const [discoveredClues, setDiscoveredClues] = useState<ClueId[]>([]);
+  const [clueBanner, setClueBanner] = useState<string | null>(null);
+  const [showTip, setShowTip] = useState(true);
+
+  const [crashNonce, setCrashNonce] = useState(0);
+  const [wobbleNonce, setWobbleNonce] = useState(0);
+  const [shelfSurpriseNonce, setShelfSurpriseNonce] = useState(0);
+
+  const [wrongChoiceMessage, setWrongChoiceMessage] = useState<string | null>(
+    null,
+  );
+  const [caseSolved, setCaseSolved] = useState(false);
 
   const generatedParcel = useMemo(
     () => generateSmartParcel(missingPathname),
     [missingPathname],
   );
+  const clues = useMemo(
+    () => buildMysteryClues(generatedParcel),
+    [generatedParcel],
+  );
+  const sortingChallenge = useMemo(
+    () => buildSortingChallenge(generatedParcel),
+    [generatedParcel],
+  );
 
   const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const secondaryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bellBurstRef = useRef<{ count: number; lastTime: number }>({
+    count: 0,
+    lastTime: 0,
+  });
 
   const clearStateTimers = useCallback(() => {
     if (stateTimerRef.current) {
@@ -142,33 +201,73 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     }
   }, []);
 
-  // Arrival sequence: Welcome -> Excited when spotting the URL parcel -> Idle
-  useEffect(() => {
+  const showTimedBanner = useCallback((message: string) => {
+    setClueBanner(message);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = setTimeout(() => {
+      setClueBanner(null);
+    }, 3600);
+  }, []);
+
+  const scheduleOpeningFollowup = useCallback(() => {
     clearStateTimers();
     stateTimerRef.current = setTimeout(() => {
-      setCustomDialogue(generatedParcel.pipkinSpotMessage);
-      setPipkinState("excited");
-
-      secondaryTimerRef.current = setTimeout(() => {
-        setCustomDialogue(null);
-        setPipkinState("idle");
-      }, 2800);
+      setPipkinState("confused");
+      setCustomDialogue(
+        `That parcel labeled "${IMPOSSIBLE_PARCEL_LABEL}" just crashed onto my desk! The address for "${generatedParcel.originalPath}" is incomplete—help me find 3 clues!`,
+      );
+      setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.contents);
     }, 2400);
+  }, [clearStateTimers, generatedParcel.originalPath]);
 
+  const runOpeningSequence = useCallback(() => {
+    clearStateTimers();
+    setPipkinState("panic");
+    setCustomDialogue("OH NO. NOT THIS ONE AGAIN.");
+    setActivePrompt(null);
+    scheduleOpeningFollowup();
+  }, [clearStateTimers, scheduleOpeningFollowup]);
+
+  useEffect(() => {
+    scheduleOpeningFollowup();
     return () => {
       clearStateTimers();
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     };
-  }, [clearStateTimers, generatedParcel]);
+  }, [clearStateTimers, scheduleOpeningFollowup]);
+
+  function focusCamera(preset: CameraFocusPreset) {
+    setFocusPreset(preset);
+    setFocusNonce((n) => n + 1);
+  }
+
+  const discoverClue = useCallback(
+    (id: ClueId) => {
+      setShowTip(false);
+      setDiscoveredClues((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        const clueObj = clues.find((c) => c.id === id);
+        if (clueObj) {
+          playClueDiscoverySound(muted);
+          showTimedBanner(`Clue #${clueObj.number} Found: ${clueObj.title}!`);
+        }
+        return next;
+      });
+    },
+    [clues, muted, showTimedBanner],
+  );
 
   const handlePutParcelBack = useCallback(() => {
     clearStateTimers();
     setSelectedParcel(null);
     setCustomDialogue(null);
-    setPipkinState("idle");
-  }, [clearStateTimers]);
+    setPipkinState(caseSolved ? "celebration" : "idle");
+  }, [caseSolved, clearStateTimers]);
 
   function handleSelectParcel(parcel: InspectableParcel) {
     clearStateTimers();
+    setShowTip(false);
     if (selectedParcel?.id === parcel.id) {
       handlePutParcelBack();
       return;
@@ -177,70 +276,167 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     setSelectedParcel(parcel);
 
     if (isGeneratedParcel(parcel)) {
-      setCustomDialogue(parcel.pipkinSpotMessage);
-      setPipkinState("excited");
-
-      stateTimerRef.current = setTimeout(() => {
-        setCustomDialogue(
-          parcel.recovery.hasMatch
-            ? parcel.pipkinRecoveryMessage
-            : parcel.pipkinInspectMessage,
-        );
-        setPipkinState("thinking");
-      }, 1450);
+      focusCamera("counter-parcel");
+      setCustomDialogue(
+        `Careful with ${parcel.title}! Look at that label—let's check its clues before sorting it.`,
+      );
+      setPipkinState("thinking");
+      if (!activePrompt && discoveredClues.length < 3) {
+        setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.contents);
+      }
     } else {
-      setCustomDialogue(`Look what we found — ${parcel.title}!`);
-      setPipkinState("excited");
-
-      stateTimerRef.current = setTimeout(() => {
-        setCustomDialogue(null);
+      focusCamera("shelves");
+      setShelfSurpriseNonce((n) => n + 1);
+      const humor = SHELF_PARCEL_HUMOR[parcel.id];
+      if (humor) {
+        setPipkinState(humor.reaction);
+        setCustomDialogue(humor.pipkinLine);
+      } else {
         setPipkinState("thinking");
-      }, 1750);
+        setCustomDialogue(`Hmm... ${parcel.title} is curious, isn't it?`);
+      }
     }
   }
 
-  function handleRingBell() {
+  function handleInspectDesk() {
     clearStateTimers();
-    setBellRings((count) => count + 1);
-    setCustomDialogue("Oh! Hello there, little wanderer!");
-    setPipkinState("welcome");
+    focusCamera("desk");
+    const alreadyFound = discoveredClues.includes("ticket");
+    discoverClue("ticket");
 
-    stateTimerRef.current = setTimeout(() => {
-      setCustomDialogue(null);
-      setPipkinState(selectedParcel ? "thinking" : "idle");
-    }, 2800);
+    setPipkinState(alreadyFound ? "thinking" : "excited");
+    setCustomDialogue(
+      alreadyFound
+        ? `That delivery ticket still reads "${generatedParcel.originalPath}"—and "CONTAINS PURE AUDACITY"!`
+        : "AHA! Look at that delivery ticket under the magnifier! That's Clue #1 in your Case Notebook!",
+    );
+
+    if (!alreadyFound) {
+      stateTimerRef.current = setTimeout(() => {
+        setActivePrompt(MYSTERY_DIALOGUE_PROMPTS.fourthWall);
+      }, 1800);
+    }
   }
 
   function handleToggleLamp() {
     clearStateTimers();
+    focusCamera("lamp");
     const nextLamp = !lampOn;
     setLampOn(nextLamp);
 
+    const alreadyFound = discoveredClues.includes("postcard");
+    discoverClue("postcard");
+
     if (!nextLamp) {
-      setCustomDialogue("Huh? Did someone dim the desk lamp?");
-      setPipkinState("confused");
+      setPipkinState(alreadyFound ? "panic" : "excited");
+      setCustomDialogue(
+        alreadyFound
+          ? "WHO TURNED OUT THE SUN?! Everything's spooky! Switch it back on!"
+          : "EEEEK! Wait—in the dim light, invisible ink just lit up on that postcard! Clue #2 logged in your notebook!",
+      );
+      return;
+    }
+
+    if (!alreadyFound) {
+      setPipkinState("laughing");
+      setCustomDialogue(
+        "AHA! Warm golden light revealed hidden ink on the postcard! Clue #2 logged in your notebook!",
+      );
     } else {
-      setCustomDialogue("Yay! Another lost thing found!");
       setPipkinState("success");
+      setCustomDialogue("Much brighter! Now I can actually read my stamp ledger.");
+    }
+  }
+
+  function handleInspectWindow() {
+    clearStateTimers();
+    focusCamera("window");
+    playComedicBoingSound(muted);
+    const alreadyFound = discoveredClues.includes("stamp");
+    discoverClue("stamp");
+
+    setPipkinState(alreadyFound ? "laughing" : "excited");
+    setCustomDialogue(
+      alreadyFound
+        ? "That carrier pigeon is back for a second lap! Still refuses to sign receipts."
+        : "WHOA! A winged envelope just bonked the window and dropped Clue #3—an official parcel stamp!",
+    );
+  }
+
+  function handleRingBell() {
+    clearStateTimers();
+    setShowTip(false);
+    const now = Date.now();
+    if (now - bellBurstRef.current.lastTime < 4500) {
+      bellBurstRef.current.count += 1;
+    } else {
+      bellBurstRef.current.count = 1;
+    }
+    bellBurstRef.current.lastTime = now;
+
+    const burst = bellBurstRef.current.count;
+    setBellCount((c) => c + 1);
+
+    if (burst === 1) {
+      setPipkinState("welcome");
+      setCustomDialogue(
+        "Present and accounted for! Have you checked the desk ticket, lamp, and round window?",
+      );
+    } else if (burst === 2) {
+      setPipkinState("suspicion");
+      setCustomDialogue(
+        "Yes, hello again—I am literally standing three feet away!",
+      );
+    } else {
+      setPipkinState("annoyance");
+      setCustomDialogue(
+        "STOP RINGING THAT! My ears are plush, not brass! Let's solve this impossible parcel!",
+      );
     }
 
     stateTimerRef.current = setTimeout(() => {
       setCustomDialogue(null);
-      setPipkinState(selectedParcel ? "thinking" : "idle");
-    }, 2600);
+      setPipkinState(caseSolved ? "celebration" : "idle");
+    }, 3400);
   }
 
   function handlePipkinInteract() {
     clearStateTimers();
-    const nextState: PipkinAnimationState =
-      pipkinState === "welcome" ? "success" : "welcome";
-    setCustomDialogue(null);
-    setPipkinState(nextState);
+    focusCamera("pipkin");
+    setPipkinState("laughing");
+    setCustomDialogue(
+      "Hehe! That tickles! Keep investigating or pick an answer below!",
+    );
+    if (!activePrompt && !caseSolved) {
+      setActivePrompt(
+        discoveredClues.includes("ticket")
+          ? MYSTERY_DIALOGUE_PROMPTS.fourthWall
+          : MYSTERY_DIALOGUE_PROMPTS.contents,
+      );
+    }
+  }
 
-    stateTimerRef.current = setTimeout(() => {
-      setCustomDialogue(null);
-      setPipkinState(selectedParcel ? "thinking" : "idle");
-    }, 2800);
+  function handleChooseDialogueOption(option: DialogueChoiceOption) {
+    clearStateTimers();
+    setShowTip(false);
+    setPipkinState(option.pipkinReaction);
+    setCustomDialogue(option.pipkinReply);
+    setActivePrompt(null);
+
+    if (option.parcelWobble) {
+      setWobbleNonce((n) => n + 1);
+      playComedicBoingSound(muted);
+    }
+  }
+
+  function handleOpenDialoguePrompt() {
+    const nextPrompt =
+      activePrompt?.id === "contents"
+        ? MYSTERY_DIALOGUE_PROMPTS.fourthWall
+        : MYSTERY_DIALOGUE_PROMPTS.contents;
+    setActivePrompt(nextPrompt);
+    setPipkinState("thinking");
+    setCustomDialogue(nextPrompt.question);
   }
 
   function handleManualPipkinState(nextState: PipkinAnimationState) {
@@ -249,234 +445,334 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
     setPipkinState(nextState);
   }
 
+  function handleRevisitClue(clue: MysteryClue) {
+    clearStateTimers();
+    setPipkinState("thinking");
+    setCustomDialogue(`Clue #${clue.number} (${clue.title}): ${clue.summary}`);
+    focusCamera(
+      clue.id === "ticket"
+        ? "desk"
+        : clue.id === "postcard"
+          ? "lamp"
+          : "window",
+    );
+  }
+
+  function handleSelectSortingOption(option: SortingOption) {
+    clearStateTimers();
+    setPipkinState(option.pipkinReaction);
+    setCustomDialogue(option.pipkinFeedback);
+
+    if (!option.isCorrect) {
+      playComedicBoingSound(muted);
+      setWrongChoiceMessage(`${option.feedbackTitle} ${option.pipkinFeedback}`);
+      return;
+    }
+
+    setWrongChoiceMessage(null);
+    setCaseSolved(true);
+    setSelectedParcel(null);
+    playCelebrationFanfare(muted);
+    focusCamera("overview");
+    showTimedBanner(`Case Solved! "${generatedParcel.title}" Unsealed!`);
+  }
+
+  function handleRestartCase() {
+    clearStateTimers();
+    setSelectedParcel(null);
+    setDiscoveredClues([]);
+    setWrongChoiceMessage(null);
+    setCaseSolved(false);
+    setLampOn(true);
+    setBellCount(0);
+    setShowTip(true);
+    setClueBanner(null);
+    setCrashNonce((n) => n + 1);
+    playCrashThudSound(muted);
+    focusCamera("overview");
+    runOpeningSequence();
+  }
+
   function handleRecoveryNavigate() {
     clearStateTimers();
     setCustomDialogue(generatedParcel.pipkinRecoveryMessage);
-    setPipkinState("success");
+    setPipkinState("celebration");
   }
 
   function handleResetCamera() {
     setResetSignal((count) => count + 1);
   }
 
-  if (webglSupported === false) {
-    return (
-      <div className="space-y-3.5 sm:space-y-4">
-        <WebGLFallback reason="Your browser or device does not currently have WebGL enabled for the interactive 3D office." />
-        <ParcelInspectionCard
-          parcel={generatedParcel}
-          onClose={handlePutParcelBack}
-          onRecoverNavigate={handleRecoveryNavigate}
-          inline
-        />
-        <PipkinDialogue
-          state={pipkinState}
-          customLine={customDialogue}
-          generatedParcel={generatedParcel}
-          onSelectState={handleManualPipkinState}
-        />
-      </div>
-    );
-  }
+  const objectiveText = caseSolved
+    ? "Case Solved! Parcel unsealed!"
+    : discoveredClues.length === 3
+      ? "All 3 clues found! Sort the parcel below!"
+      : `Find 3 clues (${discoveredClues.length}/3) · Desk, Lamp & Window`;
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
-      <section
-        aria-label="Interactive 3D Lost and Found Office"
-        className="relative h-[340px] w-full overflow-hidden rounded-3xl border-2 border-brown/15 bg-parchment shadow-[0_24px_56px_-26px_rgba(92,64,51,0.34)] sm:h-[500px] lg:h-[560px]"
-      >
-        {/* Loading Overlay Until WebGL Canvas Initializes */}
-        {!sceneReady && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-gold-soft/75 via-parchment to-cream px-4 text-center text-brown"
-          >
-            <Loader2
-              className="h-7 w-7 animate-spin text-berry"
-              aria-hidden="true"
-            />
-            <p className="font-display text-base font-medium sm:text-lg">
-              Unlocking the Lost &amp; Found Office…
-            </p>
-          </div>
-        )}
-
-        {/* Interactive 3D Canvas */}
-        {webglSupported && (
-          <SceneErrorBoundary
-            fallback={
-              <WebGLFallback reason="The 3D office encountered a graphics context issue on this device." />
-            }
-          >
-            <Canvas
-              shadows
-              dpr={[1, 2]}
-              camera={{
-                position: [
-                  DEFAULT_CAMERA_POSITION.x,
-                  DEFAULT_CAMERA_POSITION.y,
-                  DEFAULT_CAMERA_POSITION.z,
-                ],
-                fov: 42,
-                near: 0.1,
-                far: 35,
-              }}
-              gl={{
-                antialias: true,
-                toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 1.04,
-              }}
-              onCreated={() => setSceneReady(true)}
-              onPointerMissed={handlePutParcelBack}
+      {webglSupported === false ? (
+        <WebGLFallback reason="Your browser or device does not currently have WebGL enabled for the interactive 3D office." />
+      ) : (
+        <section
+          aria-label="Interactive 3D Lost and Found Office"
+          className="relative h-[350px] w-full overflow-hidden rounded-3xl border-2 border-brown/15 bg-parchment shadow-[0_24px_56px_-26px_rgba(92,64,51,0.34)] sm:h-[500px] lg:h-[560px]"
+        >
+          {!sceneReady && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-gold-soft/75 via-parchment to-cream px-4 text-center text-brown"
             >
-              <Suspense fallback={null}>
-                <AtmosphereEffects />
-                <RoomShell />
-                <RoundWindow />
-                <ParcelShelves
-                  parcels={LOST_PARCELS}
-                  selectedParcelId={selectedParcel?.id ?? null}
-                  onSelectParcel={handleSelectParcel}
-                />
-                <ReceptionCounter
-                  lampOn={lampOn}
-                  onToggleLamp={handleToggleLamp}
-                  onRingBell={handleRingBell}
-                />
+              <Loader2
+                className="h-7 w-7 animate-spin text-berry"
+                aria-hidden="true"
+              />
+              <p className="font-display text-base font-medium sm:text-lg">
+                Unlocking the Lost &amp; Found Office…
+              </p>
+            </div>
+          )}
 
-                {/* Arrival Cushion & URL-Aware Featured Generated Parcel */}
-                <group position={[-0.55, 1.04, -0.02]}>
-                  <mesh position={[0, 0.014, 0]} castShadow receiveShadow>
-                    <cylinderGeometry args={[0.25, 0.27, 0.028, 28]} />
-                    <meshStandardMaterial
-                      color="#D8A24A"
-                      metalness={0.72}
-                      roughness={0.3}
-                    />
-                  </mesh>
-                  <mesh position={[0, 0.028, 0]} receiveShadow>
-                    <cylinderGeometry args={[0.22, 0.22, 0.012, 28]} />
-                    <meshStandardMaterial color="#A34063" roughness={0.85} />
-                  </mesh>
-                </group>
-                <ParcelItem
-                  parcel={generatedParcel}
-                  isFeatured
-                  isSelected={selectedParcel?.id === generatedParcel.id}
-                  onSelect={handleSelectParcel}
-                />
+          {webglSupported && (
+            <SceneErrorBoundary
+              fallback={
+                <WebGLFallback reason="The 3D office encountered a graphics context issue on this device." />
+              }
+            >
+              <Canvas
+                shadows
+                dpr={[1, 2]}
+                camera={{
+                  position: [
+                    DEFAULT_CAMERA_POSITION.x,
+                    DEFAULT_CAMERA_POSITION.y,
+                    DEFAULT_CAMERA_POSITION.z,
+                  ],
+                  fov: 42,
+                  near: 0.1,
+                  far: 35,
+                }}
+                gl={{
+                  antialias: true,
+                  toneMapping: THREE.ACESFilmicToneMapping,
+                  toneMappingExposure: 1.04,
+                }}
+                onCreated={() => setSceneReady(true)}
+                onPointerMissed={handlePutParcelBack}
+              >
+                <Suspense fallback={null}>
+                  <AtmosphereEffects />
+                  <RoomShell />
+                  <RoundWindow
+                    clueDiscovered={discoveredClues.includes("stamp")}
+                    onInspectWindow={handleInspectWindow}
+                  />
+                  <ParcelShelves
+                    parcels={LOST_PARCELS}
+                    selectedParcelId={selectedParcel?.id ?? null}
+                    shelfSurpriseNonce={shelfSurpriseNonce}
+                    onSelectParcel={handleSelectParcel}
+                  />
+                  <ReceptionCounter
+                    lampOn={lampOn}
+                    muted={muted}
+                    ticketDiscovered={discoveredClues.includes("ticket")}
+                    postcardDiscovered={discoveredClues.includes("postcard")}
+                    onToggleLamp={handleToggleLamp}
+                    onRingBell={handleRingBell}
+                    onInspectDesk={handleInspectDesk}
+                  />
 
-                {/* Pipkin — Original Miniature Postal Clerk */}
-                <Pipkin3D
-                  animationState={pipkinState}
-                  position={[1.74, 0, 0.16]}
-                  rotationY={-0.34}
-                  onInteract={handlePipkinInteract}
-                />
+                  {/* Arrival Cushion & URL-Aware Impossible Parcel */}
+                  <group position={[-0.55, 1.04, -0.02]}>
+                    <mesh position={[0, 0.014, 0]} castShadow receiveShadow>
+                      <cylinderGeometry args={[0.25, 0.27, 0.028, 28]} />
+                      <meshStandardMaterial
+                        color="#D8A24A"
+                        metalness={0.72}
+                        roughness={0.3}
+                      />
+                    </mesh>
+                    <mesh position={[0, 0.028, 0]} receiveShadow>
+                      <cylinderGeometry args={[0.22, 0.22, 0.012, 28]} />
+                      <meshStandardMaterial color="#A34063" roughness={0.85} />
+                    </mesh>
+                  </group>
 
-                {/* Potted Plants Around the Cozy Office */}
-                <PottedPlant
-                  position={[-2.62, 0, 1.38]}
-                  scale={1.32}
-                  style="broadleaf"
-                  potColor="#C96D53"
-                  rotationY={0.4}
-                />
-                <PottedPlant
-                  position={[-3.06, 1.28, -0.35]}
-                  scale={0.68}
-                  style="fern"
-                  potColor="#F2DFC8"
-                  rotationY={0.9}
-                />
-                <PottedPlant
-                  position={[2.56, 0, -1.96]}
-                  scale={1.22}
-                  style="fern"
-                  potColor="#A34063"
-                  rotationY={-0.6}
-                />
-                <PottedPlant
-                  position={[1.45, 2.83, -2.18]}
-                  scale={0.55}
-                  style="succulent"
-                  potColor="#D48B6A"
-                />
+                  <ParcelItem
+                    parcel={generatedParcel}
+                    isFeatured
+                    isSelected={selectedParcel?.id === generatedParcel.id}
+                    crashNonce={crashNonce}
+                    wobbleNonce={wobbleNonce}
+                    isOpened={caseSolved}
+                    onSelect={handleSelectParcel}
+                  />
 
-                <CameraRig resetSignal={resetSignal} />
-              </Suspense>
-            </Canvas>
-          </SceneErrorBoundary>
-        )}
+                  <ConfettiBurst active={caseSolved} />
 
-        {/* Top HUD Bar: Responsive Hint & Reset Camera Control */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2.5 sm:p-4">
-          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-2.5 py-1 text-[11px] font-medium text-brown shadow-xs backdrop-blur-sm sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
-            <Sparkles
-              className="h-3.5 w-3.5 shrink-0 text-berry"
-              aria-hidden="true"
-            />
-            <span className="truncate sm:hidden">
-              Tap parcels, Pipkin, bell or lamp
-            </span>
-            <span className="hidden truncate sm:inline">
-              Drag to orbit · Scroll to zoom · Click the counter parcel for{" "}
-              <strong className="font-semibold text-berry">
-                {generatedParcel.originalPath}
-              </strong>
-              , shelves, Pipkin, bell, or lamp
-            </span>
-          </div>
+                  <Pipkin3D
+                    animationState={pipkinState}
+                    position={[1.74, 0, 0.16]}
+                    rotationY={-0.34}
+                    onInteract={handlePipkinInteract}
+                  />
 
-          <button
-            type="button"
-            onClick={handleResetCamera}
-            className="pointer-events-auto inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-brown/20 bg-cream/95 px-3 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm transition-all hover:border-berry/40 hover:bg-parchment active:scale-95 sm:px-3.5 sm:py-1.5"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-            <span>Reset Camera</span>
-          </button>
-        </div>
+                  <PottedPlant
+                    position={[-2.62, 0, 1.38]}
+                    scale={1.32}
+                    style="broadleaf"
+                    potColor="#C96D53"
+                    rotationY={0.4}
+                  />
+                  <PottedPlant
+                    position={[-3.06, 1.28, -0.35]}
+                    scale={0.68}
+                    style="fern"
+                    potColor="#F2DFC8"
+                    rotationY={0.9}
+                  />
+                  <PottedPlant
+                    position={[2.56, 0, -1.96]}
+                    scale={1.22}
+                    style="fern"
+                    potColor="#A34063"
+                    rotationY={-0.6}
+                  />
+                  <PottedPlant
+                    position={[1.45, 2.83, -2.18]}
+                    scale={0.55}
+                    style="succulent"
+                    potColor="#D48B6A"
+                  />
 
-        {/* Subtle Counter Feedback Badges (Bell & Lamp State) */}
-        {(bellRings > 0 || !lampOn) && !selectedParcel && (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-wrap gap-2 sm:bottom-4 sm:left-4">
-            {bellRings > 0 && (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm">
-                <Bell className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
-                <span>Service bell rung ({bellRings})</span>
-              </div>
-            )}
-            {!lampOn && (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown-muted shadow-xs backdrop-blur-sm">
-                <LampDesk
-                  className="h-3.5 w-3.5 text-brown"
+                  <CameraRig
+                    resetSignal={resetSignal}
+                    focusPreset={focusPreset}
+                    focusNonce={focusNonce}
+                  />
+                </Suspense>
+              </Canvas>
+            </SceneErrorBoundary>
+          )}
+
+          {/* Top HUD Bar: Live Objective + Sound & Camera Controls */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2.5 sm:p-4">
+            <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-full border border-brown/15 bg-cream/95 px-3 py-1 text-[11px] font-medium text-brown shadow-xs backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
+              <Sparkles
+                className="h-3.5 w-3.5 shrink-0 text-berry"
+                aria-hidden="true"
+              />
+              <span className="truncate">{objectiveText}</span>
+            </div>
+
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                aria-pressed={muted}
+                aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-brown/20 bg-cream/95 px-2.5 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm transition-all hover:border-berry/40 hover:bg-parchment active:scale-95 sm:px-3 sm:py-1.5"
+              >
+                {muted ? (
+                  <VolumeX className="h-3.5 w-3.5 text-brown-muted" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {muted ? "Sound Off" : "Sound On"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetCamera}
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-brown/20 bg-cream/95 px-2.5 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm transition-all hover:border-berry/40 hover:bg-parchment active:scale-95 sm:px-3.5 sm:py-1.5"
+              >
+                <RotateCcw
+                  className="h-3.5 w-3.5 text-berry"
                   aria-hidden="true"
                 />
-                <span>Banker&apos;s lamp dimmed</span>
-              </div>
-            )}
+                <span className="hidden sm:inline">Reset Camera</span>
+                <span className="sm:hidden">Reset</span>
+              </button>
+            </div>
           </div>
-        )}
 
-        {/* Desktop Floating Inspection Card (compact so counter parcel, shelves & Pipkin stay visible) */}
-        {selectedParcel && (
-          <div className="hidden sm:block">
-            <ParcelInspectionCard
-              parcel={selectedParcel}
-              onClose={handlePutParcelBack}
-              onRecoverNavigate={handleRecoveryNavigate}
-            />
-          </div>
-        )}
-      </section>
+          {/* Clue Discovery Toast */}
+          {clueBanner && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              role="status"
+              className="pointer-events-none absolute top-13 left-1/2 z-10 -translate-x-1/2 rounded-full border-2 border-gold bg-cream/96 px-4 py-1.5 text-xs font-semibold text-brown shadow-md whitespace-nowrap"
+            >
+              ✨ {clueBanner}
+            </motion.div>
+          )}
 
-      {/* Mobile Inline Inspection Card (prevents covering the 3D scene on small viewports) */}
+          {/* First-Time Visitor Quick Guide or Bell/Lamp Status */}
+          {!selectedParcel && (showTip || bellCount > 0 || !lampOn) && (
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2 sm:bottom-4 sm:left-4">
+              {showTip && (
+                <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-[11px] font-medium text-brown shadow-xs backdrop-blur-sm">
+                  <span>
+                    Tap the glowing beacons (desk, lamp, window), shelves, or
+                    bell!
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTip(false)}
+                    aria-label="Dismiss hint"
+                    className="cursor-pointer rounded-full p-0.5 text-brown-muted hover:text-berry"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {bellCount > 0 && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown shadow-xs backdrop-blur-sm">
+                  <Bell className="h-3.5 w-3.5 text-berry" aria-hidden="true" />
+                  <span>Bell rung ({bellCount})</span>
+                </div>
+              )}
+              {!lampOn && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-brown/15 bg-cream/92 px-3 py-1 text-xs font-medium text-brown-muted shadow-xs backdrop-blur-sm">
+                  <LampDesk
+                    className="h-3.5 w-3.5 text-brown"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {discoveredClues.includes("postcard")
+                      ? "Banker's lamp dimmed"
+                      : "Lamp off (toggle on for clue!)"}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Desktop Floating Inspection Card */}
+          {selectedParcel && (
+            <div className="hidden sm:block">
+              <ParcelInspectionCard
+                parcel={selectedParcel}
+                cluesFoundCount={discoveredClues.length}
+                onClose={handlePutParcelBack}
+                onRecoverNavigate={handleRecoveryNavigate}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Mobile Inline Inspection Card */}
       {selectedParcel && (
         <div className="sm:hidden">
           <ParcelInspectionCard
             parcel={selectedParcel}
+            cluesFoundCount={discoveredClues.length}
             onClose={handlePutParcelBack}
             onRecoverNavigate={handleRecoveryNavigate}
             mobileInline
@@ -484,11 +780,32 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
         </div>
       )}
 
+      {/* Pipkin Dialogue & Interactive Choices */}
       <PipkinDialogue
         state={pipkinState}
         customLine={customDialogue}
         generatedParcel={generatedParcel}
+        activePrompt={activePrompt}
+        onChooseOption={handleChooseDialogueOption}
         onSelectState={handleManualPipkinState}
+      />
+
+      {/* Interactive Case Notebook, Clue Tracker, Final Sorting & Completion */}
+      <CaseNotebook
+        parcel={generatedParcel}
+        clues={clues}
+        discoveredClues={discoveredClues}
+        sortingOptions={sortingChallenge.options}
+        sortingPrompt={sortingChallenge.prompt}
+        revealedContents={sortingChallenge.revealedContents}
+        wrongChoiceMessage={wrongChoiceMessage}
+        caseSolved={caseSolved}
+        onFocusHotspot={focusCamera}
+        onRevisitClue={handleRevisitClue}
+        onSelectSortingOption={handleSelectSortingOption}
+        onOpenDialoguePrompt={handleOpenDialoguePrompt}
+        onRestartCase={handleRestartCase}
+        onRecoverNavigate={handleRecoveryNavigate}
       />
     </div>
   );
@@ -496,6 +813,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
 
 interface ParcelInspectionCardProps {
   parcel: InspectableParcel;
+  cluesFoundCount: number;
   onClose: () => void;
   onRecoverNavigate: () => void;
   inline?: boolean;
@@ -504,6 +822,7 @@ interface ParcelInspectionCardProps {
 
 function ParcelInspectionCard({
   parcel,
+  cluesFoundCount,
   onClose,
   onRecoverNavigate,
   inline = false,
@@ -511,6 +830,7 @@ function ParcelInspectionCard({
 }: ParcelInspectionCardProps) {
   const generated = isGeneratedParcel(parcel);
   const topSuggestion = generated ? parcel.recovery.suggestions[0] : undefined;
+  const shelfHumor = !generated ? SHELF_PARCEL_HUMOR[parcel.id] : undefined;
 
   return (
     <motion.aside
@@ -559,10 +879,17 @@ function ParcelInspectionCard({
 
       {generated ? (
         <div className="mt-2 space-y-2 text-xs leading-relaxed text-brown-muted sm:text-[13px]">
+          <p className="rounded-xl border border-berry/20 bg-berry/8 px-3 py-1.5 text-[11px] font-semibold text-berry">
+            Label: &ldquo;{IMPOSSIBLE_PARCEL_LABEL}&rdquo;
+          </p>
           <p>{parcel.backstory}</p>
           <p className="rounded-xl border border-brown/10 bg-parchment/75 px-3 py-2 text-xs text-brown">
-            <span className="font-semibold text-berry">Clue: </span>
-            {parcel.clue}
+            <span className="font-semibold text-berry">
+              Mystery Progress ({cluesFoundCount}/3 Clues):{" "}
+            </span>
+            {cluesFoundCount < 3
+              ? "Explore the desk ticket, banker's lamp, and round window to unlock the sorting chute!"
+              : "All 3 clues discovered! Sort this parcel in Case File #404 below!"}
           </p>
 
           <div
@@ -633,17 +960,22 @@ function ParcelInspectionCard({
           </div>
         </div>
       ) : (
-        <p className="mt-1.5 text-sm leading-relaxed text-brown-muted">
-          {parcel.clue}
-        </p>
+        <div className="mt-1.5 space-y-2 text-sm leading-relaxed text-brown-muted">
+          <p>{parcel.clue}</p>
+          {shelfHumor && (
+            <p className="rounded-xl border border-gold/60 bg-gold-soft/45 px-3 py-1.5 text-xs font-medium text-brown">
+              ✨ {shelfHumor.surpriseTag}
+            </p>
+          )}
+        </div>
       )}
 
       {!inline && (
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-brown/10 pt-2 text-xs text-brown-muted">
           <span>
             {generated
-              ? "Click any shelf parcel to compare"
-              : "Cataloged on shelf · Click another parcel to compare"}
+              ? "Explore hotspots to solve the mystery"
+              : "Shelf curio · Click another parcel to compare"}
           </span>
           <button
             type="button"

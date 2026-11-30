@@ -10,6 +10,7 @@ import type { LostParcel } from "@/types/lost-and-found";
 interface ParcelShelvesProps {
   parcels: LostParcel[];
   selectedParcelId: string | null;
+  shelfSurpriseNonce?: number;
   onSelectParcel: (parcel: LostParcel) => void;
 }
 
@@ -20,6 +21,7 @@ interface ParcelShelvesProps {
 export function ParcelShelves({
   parcels,
   selectedParcelId,
+  shelfSurpriseNonce = 0,
   onSelectParcel,
 }: ParcelShelvesProps) {
   const walnutTex = useMemo(() => createWalnutTexture(), []);
@@ -227,6 +229,7 @@ export function ParcelShelves({
           key={parcel.id}
           parcel={parcel}
           isSelected={selectedParcelId === parcel.id}
+          wobbleNonce={selectedParcelId === parcel.id ? shelfSurpriseNonce : 0}
           onSelect={onSelectParcel}
         />
       ))}
