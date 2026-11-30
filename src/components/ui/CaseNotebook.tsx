@@ -116,6 +116,39 @@ export function CaseNotebook({
         </div>
       </div>
 
+      {/* Concise Guided Inquiry Steps */}
+      {!caseSolved && (
+        <div
+          aria-label="Investigation guide"
+          className="grid gap-2 rounded-lg border border-gold/20 bg-cream/65 px-3.5 py-2.5 text-xs sm:grid-cols-3 sm:gap-3"
+        >
+          <div className="flex items-center gap-2 text-brown-muted">
+            <span className="font-mono text-[11px] font-semibold text-gold">
+              01
+            </span>
+            <span>
+              Tap the glowing <strong className="font-medium text-brown">Desk, Lamp &amp; Window</strong> markers in 3D.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-brown-muted">
+            <span className="font-mono text-[11px] font-semibold text-gold">
+              02
+            </span>
+            <span>
+              Compare findings and log all <strong className="font-medium text-brown">3 Exhibits</strong> below.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-brown-muted">
+            <span className="font-mono text-[11px] font-semibold text-gold">
+              03
+            </span>
+            <span>
+              Choose the right <strong className="font-medium text-brown">Dispatch Chute</strong> to unseal &amp; recover.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Evidence Ledger Slots */}
       <div className="grid gap-3 md:grid-cols-3">
         {clues.map((clue) => {
@@ -123,10 +156,10 @@ export function CaseNotebook({
           return (
             <div
               key={clue.id}
-              className={`flex flex-col justify-between rounded-lg border p-3.5 transition-colors ${
+              className={`flex flex-col justify-between rounded-lg border p-3.5 transition-all duration-200 ${
                 found
-                  ? "border-sage/55 bg-sage-soft/55"
-                  : "border-gold/20 bg-cream/65"
+                  ? "border-sage/60 bg-sage-soft/55 shadow-[0_10px_24px_-18px_rgba(111,148,129,0.55)]"
+                  : "border-gold/20 bg-cream/65 hover:border-gold/45"
               }`}
             >
               <div>

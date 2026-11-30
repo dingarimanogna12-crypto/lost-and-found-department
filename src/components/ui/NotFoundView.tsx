@@ -83,10 +83,10 @@ export function NotFoundView() {
             Archival Division · Inspector Pipkin presiding
           </p>
 
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
             <Link
               href="/"
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-gold/40 bg-berry px-5 py-2 text-sm font-medium text-brown shadow-sm transition-colors hover:bg-berry-hover active:scale-[0.98] sm:w-auto"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-gold/50 bg-berry px-5 py-2.5 text-sm font-medium text-brown shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-gold hover:bg-berry-hover active:translate-y-0 active:scale-[0.98] sm:w-auto"
             >
               <Home className="h-4 w-4 text-gold" aria-hidden="true" />
               <span>Return to Main Hall</span>
@@ -95,7 +95,7 @@ export function NotFoundView() {
             <button
               type="button"
               onClick={handleStepBack}
-              className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gold/25 bg-parchment px-5 py-2 text-sm font-medium text-brown-muted transition-colors hover:border-gold/50 hover:text-brown active:scale-[0.98] sm:w-auto"
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gold/25 bg-parchment px-5 py-2.5 text-sm font-medium text-brown-muted transition-all duration-150 hover:-translate-y-0.5 hover:border-gold/55 hover:text-brown active:translate-y-0 active:scale-[0.98] sm:w-auto"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Step Back</span>

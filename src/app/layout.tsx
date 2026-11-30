@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | The Lost & Found Department",
   },
   description:
-    "An interactive 3D storybook 404 experience where Pipkin helps visitors recover misplaced pages and lost objects.",
+    "An interactive 3D mystery archive where Inspector Pipkin investigates misplaced pages, lost objects, and recovered destinations.",
 };
 
 export default function RootLayout({
@@ -33,7 +33,7 @@ export default function RootLayout({
       lang="en"
       className={`${fraunces.variable} ${fredoka.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-cream text-brown selection:bg-berry selection:text-cream">
+      <body className="min-h-full flex flex-col bg-cream text-brown selection:bg-berry selection:text-brown">
         {children}
       </body>
     </html>

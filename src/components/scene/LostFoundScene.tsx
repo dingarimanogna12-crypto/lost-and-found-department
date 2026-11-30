@@ -709,7 +709,7 @@ export function LostFoundScene({ missingPathname }: LostFoundSceneProps) {
       ) : (
         <section
           aria-label="Interactive 3D Lost and Found Office"
-          className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-gold/30 bg-cream shadow-[0_28px_72px_-24px_rgba(0,0,0,0.88)] sm:h-[510px] lg:h-[570px]"
+          className="relative h-[390px] w-full overflow-hidden rounded-2xl border border-gold/30 bg-cream shadow-[0_28px_72px_-24px_rgba(0,0,0,0.88)] sm:h-[520px] lg:h-[580px]"
         >
           {!sceneReady && (
             <div
